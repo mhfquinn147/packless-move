@@ -5,6 +5,10 @@ export interface NavRequest {
   lat: number;
   lon: number;
   name: string;
+  /** Street address, for the house number in the door countdown. */
+  address?: string;
+  /** The door to use, when WhichDoor knows it. */
+  door?: string;
   routingUrl: string;
   /** "van" or "car". */
   vehicle: 'van' | 'car';
@@ -30,6 +34,7 @@ export interface CarStop {
   lat: number | null;
   lon: number | null;
   parcels: number;
+  door: string | null;
 }
 
 /** What the driver ticked off on the car screen. */

@@ -13,6 +13,7 @@ data class CarStop(
   val lat: Double?,
   val lon: Double?,
   val parcels: Int,
+  val door: String? = null,
 ) {
   val kindLabel: String get() = when (kind) { "drop" -> "Drop"; "collection" -> "Collection"; else -> "PACKLESS" }
   val doneLabel: String get() = if (kind == "drop") "Delivered" else "Collected"
@@ -53,6 +54,7 @@ object PacklessRunStore {
         lat = if (o.isNull("lat")) null else o.optDouble("lat"),
         lon = if (o.isNull("lon")) null else o.optDouble("lon"),
         parcels = o.optInt("parcels", 0),
+        door = o.optString("door").takeIf { it.isNotBlank() && it != "null" },
       )
     }
   }

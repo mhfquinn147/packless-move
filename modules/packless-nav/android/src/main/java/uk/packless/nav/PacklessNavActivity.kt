@@ -61,6 +61,12 @@ import uniffi.ferrostar.Waypoint
 import uniffi.ferrostar.WaypointAdvanceMode
 import uniffi.ferrostar.WaypointKind
 import uniffi.ferrostar.WellKnownRouteProvider
+import uniffi.ferrostar.ValhallaWaypointPreferredSide
+import uniffi.ferrostar.ValhallaWaypointProperties
+import uniffi.ferrostar.createWaypointWithValhallaProperties
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import uniffi.ferrostar.stepAdvanceDistanceEntryAndExit
 import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
 
@@ -77,6 +83,14 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
   private val model = mutableStateOf<DefaultNavigationViewModel?>(null)
   private val status = mutableStateOf("Finding your route…")
   private var finished = false
+  private var speaker: TextToSpeech? = null
+  private var approach: PacklessApproach? = null
+  private val approachState = mutableStateOf<PacklessApproach?>(null)
+
+  /** Our own lines (door countdown), queued after the turn instructions rather than over them. */
+  private fun say(text: String) {
+    speaker?.speak(text, TextToSpeech.QUEUE_ADD, null, "packless-door-" + System.nanoTime())
+  }
 
   private val askLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
     if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true || granted[Manifest.permission.ACCESS_COARSE_LOCATION] == true) begin()
@@ -105,6 +119,10 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
             config = VisualNavigationViewConfig(showMute = true, showZoom = false),
             onTapExit = { end("exited") },
           )
+          approachState.value?.let { a ->
+            val ahead by a.ahead.collectAsState()
+            ahead?.let { StopCard(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp, start = 16.dp, end = 16.dp)) }
+          }
           Text(
             intent.getStringExtra("name").orEmpty(),
             color = Color(0xFFA3E635),
@@ -159,7 +177,11 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
       try {
         val here = withTimeoutOrNull(20_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() }
         if (here == null) { withContext(Dispatchers.Main) { end("no_location") }; return@launch }
-        val routes = newCore.getRoutes(here.toUserLocation(), listOf(Waypoint(coordinate = dest, kind = WaypointKind.BREAK)))
+        // Arrive on the kerb side where the road allows it (same as WhichDoor).
+        val stop = try {
+          createWaypointWithValhallaProperties(dest, WaypointKind.BREAK, ValhallaWaypointProperties(preferredSide = ValhallaWaypointPreferredSide.SAME))
+        } catch (e: Exception) { Waypoint(coordinate = dest, kind = WaypointKind.BREAK) }
+        val routes = newCore.getRoutes(here.toUserLocation(), listOf(stop))
         withContext(Dispatchers.Main) {
           val route = routes.firstOrNull()
           if (route == null) { end("no_route"); return@withContext }
@@ -167,6 +189,13 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
           val vm = DefaultNavigationViewModel(newCore, valhallaExtendedOSRMAnnotationPublisher())
           newCore.startNavigation(route = route)
           model.value = vm
+          val label = listOf(intent.getStringExtra("name").orEmpty(), intent.getStringExtra("address").orEmpty()).filter { it.isNotBlank() }.joinToString(", ")
+          val a = PacklessApproach(lifecycleScope, dest, label, intent.getStringExtra("door")?.takeIf { it.isNotBlank() }) { say(it) }
+          approach = a
+          approachState.value = a
+          lifecycleScope.launch {
+            vm.navigationUiState.collect { s -> try { a.update(s) } catch (e: Exception) { Log.w(TAG, "approach", e) } }
+          }
           lifecycleScope.launch {
             newCore.state.collect { s -> if (s.tripState is TripState.Complete) end("arrived") }
           }
@@ -196,7 +225,7 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
   }
 
   override fun onTtsInitialized(tts: TextToSpeech?, status: Int) {
-    if (status == TextToSpeech.SUCCESS) tts?.language = Locale.UK
+    if (status == TextToSpeech.SUCCESS) { tts?.language = Locale.UK; speaker = tts }
   }
 
   override fun onTtsShutdownAndRelease() {}
@@ -206,5 +235,26 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
   companion object {
     private const val TAG = "PacklessNav"
     private const val STYLE = "asset://packless-drive-style.json"
+  }
+}
+
+/** Last 200 m: "Stop on your LEFT", the house number, doors to go and the door to use. */
+@androidx.compose.runtime.Composable
+private fun StopCard(a: StopAhead, modifier: Modifier) {
+  Column(
+    modifier
+      .background(Color(0xF2202624), RoundedCornerShape(18.dp))
+      .padding(horizontal = 18.dp, vertical = 12.dp),
+  ) {
+    Text(
+      a.side?.let { "Stop on your $it" } ?: "Stop just ahead",
+      color = Color(0xFFA3E635), fontSize = 22.sp, fontWeight = FontWeight.Bold,
+    )
+    val bits = listOfNotNull(
+      a.number?.let { "No. $it" },
+      a.doorsToGo?.let { if (it == 0) "this one" else if (it == 1) "next one" else "$it doors to go" },
+    )
+    if (bits.isNotEmpty()) Text(bits.joinToString(" · "), color = Color(0xFFF7F8F4), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    a.door?.let { Text("Door: $it", color = Color(0xFFB9C1BC), fontSize = 15.sp) }
   }
 }

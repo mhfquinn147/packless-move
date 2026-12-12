@@ -79,6 +79,9 @@ import uniffi.ferrostar.TripState
 import uniffi.ferrostar.Waypoint
 import uniffi.ferrostar.WaypointAdvanceMode
 import uniffi.ferrostar.WaypointKind
+import uniffi.ferrostar.ValhallaWaypointPreferredSide
+import uniffi.ferrostar.ValhallaWaypointProperties
+import uniffi.ferrostar.createWaypointWithValhallaProperties
 import uniffi.ferrostar.stepAdvanceDistanceEntryAndExit
 import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
 
@@ -113,6 +116,8 @@ class CarVoice(carContext: CarContext) : TextToSpeech.OnInitListener {
     if (status == TextToSpeech.SUCCESS) { tts.language = Locale.UK; ready = true; waiting?.let { say(it) }; waiting = null }
   }
   fun say(text: String) { if (ready) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "packless-car") else waiting = text }
+  /** After whatever is being said (door countdown lines). */
+  fun queue(text: String) { if (ready) tts.speak(text, TextToSpeech.QUEUE_ADD, null, "packless-car-" + System.nanoTime()) }
   fun shutdown() = tts.shutdown()
 }
 
@@ -195,11 +200,13 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
   private var bridge: PacklessNavManagerBridge? = null
   private var ended = false
   private val surfaceAreaTracker = SurfaceAreaTracker { surfaceGestureCallback = it }
+  private val voice = CarVoice(carContext)
+  private var approach: PacklessApproach? = null
   private val notifications = TurnByTurnNotificationManager(context = carContext, smallIconRes = R.drawable.ic_stat_packless)
 
   init {
     lifecycle.addObserver(object : DefaultLifecycleObserver {
-      override fun onDestroy(owner: LifecycleOwner) { stopTrip(); scope.cancel() }
+      override fun onDestroy(owner: LifecycleOwner) { stopTrip(); voice.shutdown(); scope.cancel() }
     })
     begin()
   }
@@ -231,11 +238,16 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
         val here = withContext(Dispatchers.IO) { withTimeoutOrNull(20_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() } }
         if (here == null) { fail("Can't find where you are. Check location is on for PACKLESS Move."); return@launch }
         val dest = GeographicCoordinate(stop.lat ?: 0.0, stop.lon ?: 0.0)
-        val routes = withContext(Dispatchers.IO) { newCore.getRoutes(here.toUserLocation(), listOf(Waypoint(coordinate = dest, kind = WaypointKind.BREAK))) }
+        val stopPoint = try {
+          createWaypointWithValhallaProperties(dest, WaypointKind.BREAK, ValhallaWaypointProperties(preferredSide = ValhallaWaypointPreferredSide.SAME))
+        } catch (e: Exception) { Waypoint(coordinate = dest, kind = WaypointKind.BREAK) }
+        val routes = withContext(Dispatchers.IO) { newCore.getRoutes(here.toUserLocation(), listOf(stopPoint)) }
         val route = routes.firstOrNull() ?: run { fail("No route found to ${stop.name}."); return@launch }
         val vm = DefaultNavigationViewModel(newCore, valhallaExtendedOSRMAnnotationPublisher())
         newCore.startNavigation(route = route)
         model = vm
+        val a = PacklessApproach(scope, dest, listOf(stop.name, stop.address).filter { it.isNotBlank() }.joinToString(", "), stop.door) { voice.queue(it) }
+        approach = a
         bridge = PacklessNavManagerBridge(
           navigationManager = carContext.getCarService(NavigationManager::class.java),
           context = carContext,
@@ -247,6 +259,7 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
         launch {
           vm.navigationUiState.collect { s ->
             uiState = s
+            try { a.update(s) } catch (e: Exception) { Log.w(PacklessCarAppService.TAG, "approach", e) }
             invalidate()
             if (s.tripState is TripState.Complete) arrived()
           }

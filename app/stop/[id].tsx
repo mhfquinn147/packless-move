@@ -64,7 +64,7 @@ export default function StopDetail() {
 
       {todo ? (
         <>
-          <BigButton label="Navigate" onPress={() => void navigateTo({ name: stop.name, address: stop.address, lat: stop.lat, lon: stop.lon }, vehicle)} />
+          <BigButton label="Navigate" onPress={() => void navigateTo({ name: stop.name, address: stop.address, lat: stop.lat, lon: stop.lon, door: stop.door }, vehicle)} />
           <Pair>
             <Half><Button label={DONE_LABEL[stop.kind]} onPress={() => void mark('done')} /></Half>
             <Half><Button label="Couldn't do it" kind="secondary" onPress={() => void mark('failed')} /></Half>

@@ -35,7 +35,7 @@ export async function todaysStops(): Promise<Stop[]> {
   syncCarRun(
     displayOrder(stops)
       .filter(s => s.status === 'todo')
-      .map(s => ({ id: s.id, kind: s.kind, name: s.name, address: s.address, lat: s.lat, lon: s.lon, parcels: s.parcels })),
+      .map(s => ({ id: s.id, kind: s.kind, name: s.name, address: s.address, lat: s.lat, lon: s.lon, parcels: s.parcels, door: s.door })),
     routingUrl(),
   );
   return stops;

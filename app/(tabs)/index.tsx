@@ -81,7 +81,7 @@ export default function Run() {
       </Hero>
 
       {next ? (
-        <BigButton label={`Drive to ${next.name}`} onPress={() => void navigateTo({ name: next.name, address: next.address, lat: next.lat, lon: next.lon }, vehicle)} />
+        <BigButton label={`Drive to ${next.name}`} onPress={() => void navigateTo({ name: next.name, address: next.address, lat: next.lat, lon: next.lon, door: next.door }, vehicle)} />
       ) : (
         <BigButton label={stats.total ? 'All done. Add a stop' : 'Add your first stop'} onPress={() => router.push('/stop/add')} />
       )}

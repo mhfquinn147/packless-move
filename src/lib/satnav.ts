@@ -20,6 +20,7 @@ export interface Destination {
   address?: string;
   lat?: number | null;
   lon?: number | null;
+  door?: string | null;
 }
 
 /** Drives to a place with our own sat nav when it can, otherwise hands off to Google Maps. */
@@ -29,6 +30,8 @@ export async function navigateTo(d: Destination, v: Vehicle | null): Promise<Nav
       lat: d.lat,
       lon: d.lon,
       name: d.name,
+      address: d.address ?? '',
+      door: d.door ?? '',
       routingUrl: ROUTING_URL,
       vehicle: v?.vehicleClass === 'car' ? 'car' : 'van',
     });
