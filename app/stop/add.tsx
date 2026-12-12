@@ -28,7 +28,7 @@ export default function AddStop() {
     try {
       const r = await searchPlaces(query);
       setFound(r);
-      if (r.length === 0) Alert.alert('Nothing found', 'Try the postcode. You can still save it as typed.');
+      if (r.length === 0) Alert.alert('Nothing found', 'Try the house number and postcode, like 12 WA6 6UN. You can still save it as typed.');
     } catch {
       Alert.alert('No signal for search', 'You can still save it as typed.');
     } finally {
