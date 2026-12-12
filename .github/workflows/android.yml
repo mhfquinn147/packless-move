@@ -66,6 +66,7 @@ jobs:
         run: |
           sed -i "s/\"versionCode\": 1/\"versionCode\": ${{ github.run_number }}/" app.json
           npx expo prebuild --platform android --clean --no-install
+          grep -n -i "kotlin\|minSdk" android/build.gradle android/gradle.properties || true
       - name: Build test APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon
