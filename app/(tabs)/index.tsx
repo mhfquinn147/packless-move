@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { RunMap, runMapAvailable } from '../../modules/packless-nav/RunMap';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CAPACITY_LABEL, parseNumber } from '@/domain/calc';
 import { displayOrder, duration, KIND_LABEL, nextStop, runStats } from '@/domain/run';
@@ -8,11 +10,13 @@ import { createJourney, lastOdometer } from '@/data/journeys';
 import { todaysStops } from '@/data/run';
 import { loadOverview } from '@/data/store';
 import { navigateTo } from '@/lib/satnav';
-import { BigButton, Body, Button, Choice, Field, Half, Hero, HeroTitle, Pair, Screen, Stat, Tag } from '@/ui/components';
+import { Button, Choice, Field, Half, Hero, HeroTitle, Pair, Screen, Stat } from '@/ui/components';
 import { fixed, space, useTheme } from '@/ui/theme';
 
 const CAPACITIES: Capacity[] = ['empty', 'p75', 'p50', 'p25', 'none'];
 const KIND_COLOR = { drop: fixed.drop, collection: fixed.collection, packless: fixed.packless } as const;
+type IconName = keyof typeof Ionicons.glyphMap;
+const KIND_ICON: Record<Stop['kind'], IconName> = { drop: 'cube', collection: 'return-down-back', packless: 'leaf' };
 
 function powerWord(v: Vehicle | null): string {
   if (!v) return '';
@@ -62,68 +66,136 @@ export default function Run() {
     load();
   }
 
+  const ordered = displayOrder(stops);
+  const todo = ordered.filter(s => s.status === 'todo');
+  const pins = ordered.map((s, i) => ({ lat: s.lat, lon: s.lon, n: i + 1, kind: s.kind, next: s.id === next?.id, done: s.status !== 'todo' }));
+  const showMap = runMapAvailable() && pins.some(p => p.lat !== null);
+  const progress = stats.total ? (stats.done + stats.failed) / stats.total : 0;
+  const dateLabel = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const statRow = (
+    <View style={{ flexDirection: 'row', gap: space.m }}>
+      <Stat value={String(stats.left)} label={stats.left === 1 ? 'stop left' : 'stops left'} />
+      <Stat value={String(stats.parcelsLeft)} label="parcels to go" />
+      <Stat value={shiftTime ?? '–'} label={shift ? 'on shift' : 'not on shift'} />
+    </View>
+  );
+  const bar = stats.total > 0 && (
+    <View style={{ height: 8, borderRadius: 4, backgroundColor: '#3A423F', overflow: 'hidden' }}>
+      <View style={{ width: `${Math.round(progress * 100)}%`, height: 8, backgroundColor: fixed.heroAccent }} />
+    </View>
+  );
+
   return (
     <Screen>
-      <Hero>
-        <HeroTitle sub={[vehicle ? `${vehicle.make} ${vehicle.model}` : null, powerWord(vehicle)].filter(Boolean).join(' · ')}>
-          {new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
-        </HeroTitle>
-        <View style={{ flexDirection: 'row', gap: space.m }}>
-          <Stat value={String(stats.left)} label={stats.left === 1 ? 'stop left' : 'stops left'} />
-          <Stat value={String(stats.parcelsLeft)} label="parcels to go" />
-          <Stat value={shiftTime ?? '–'} label={shift ? 'on shift' : 'shift not started'} />
-        </View>
-        {stats.total > 0 && (
-          <View style={{ height: 8, borderRadius: 4, backgroundColor: '#3A423F', overflow: 'hidden' }}>
-            <View style={{ width: `${Math.round(((stats.done + stats.failed) / stats.total) * 100)}%`, height: 8, backgroundColor: fixed.heroAccent }} />
+      {showMap ? (
+        <View style={{ height: 340, borderRadius: 24, overflow: 'hidden', backgroundColor: fixed.heroBg }}>
+          <RunMap pins={pins} style={{ flex: 1 }} />
+          <View pointerEvents="none" style={{ position: 'absolute', top: space.m, left: space.m, backgroundColor: 'rgba(32,38,36,0.92)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name={vehicle?.powertrain === 'electric' ? 'flash' : 'car'} size={16} color={fixed.heroAccent} />
+            <Text style={{ color: fixed.heroText, fontWeight: '800', fontSize: 15 }}>{dateLabel}</Text>
           </View>
-        )}
-      </Hero>
-
-      {next ? (
-        <BigButton label={`Drive to ${next.name}`} onPress={() => void navigateTo({ name: next.name, address: next.address, lat: next.lat, lon: next.lon, door: next.door }, vehicle)} />
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(32,38,36,0.94)', padding: space.m, gap: space.s }}>
+            {statRow}
+            {bar}
+          </View>
+        </View>
       ) : (
-        <BigButton label={stats.total ? 'All done. Add a stop' : 'Add your first stop'} onPress={() => router.push('/stop/add')} />
+        <Hero>
+          <HeroTitle sub={[vehicle ? `${vehicle.make} ${vehicle.model}` : null, powerWord(vehicle)].filter(Boolean).join(' · ')}>{dateLabel}</HeroTitle>
+          {statRow}
+          {bar}
+        </Hero>
       )}
 
-      <Pair>
-        <Half><Button label="+ Drop" kind="secondary" onPress={() => router.push('/stop/add?kind=drop')} /></Half>
-        <Half><Button label="+ Collection" kind="secondary" onPress={() => router.push('/stop/add?kind=collection')} /></Half>
-      </Pair>
+      {next ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Drive to ${next.name}`}
+          onPress={() => void navigateTo({ name: next.name, address: next.address, lat: next.lat, lon: next.lon, door: next.door }, vehicle)}
+          style={({ pressed }) => ({ backgroundColor: fixed.heroBg, borderRadius: 22, padding: space.m, flexDirection: 'row', alignItems: 'center', gap: space.m, opacity: pressed ? 0.85 : 1 })}
+        >
+          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: fixed.heroAccent, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="navigate" size={30} color={fixed.heroBg} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: fixed.heroQuiet, fontSize: 14, fontWeight: '700' }}>
+              {`Stop ${stats.done + stats.failed + 1} of ${stats.total} · ${next.parcels} ${next.parcels === 1 ? 'parcel' : 'parcels'}`}
+            </Text>
+            <Text numberOfLines={1} style={{ color: fixed.heroAccent, fontSize: 24, fontWeight: '900' }}>{next.name}</Text>
+            {next.address ? <Text numberOfLines={1} style={{ color: fixed.heroText, fontSize: 14 }}>{next.address}</Text> : null}
+          </View>
+        </Pressable>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/stop/add')}
+          style={({ pressed }) => ({ backgroundColor: fixed.heroBg, borderRadius: 22, padding: space.l, alignItems: 'center', gap: space.s, opacity: pressed ? 0.85 : 1 })}
+        >
+          <Ionicons name={stats.total ? 'checkmark-done-circle' : 'add-circle'} size={48} color={fixed.heroAccent} />
+          <Text style={{ color: fixed.heroAccent, fontSize: 22, fontWeight: '900' }}>{stats.total ? 'All done! Add another stop' : 'Add your first stop'}</Text>
+        </Pressable>
+      )}
 
-      {displayOrder(stops).map((s, i) => {
+      <View style={{ flexDirection: 'row', gap: space.m }}>
+        {(['drop', 'collection'] as const).map(k => (
+          <Pressable
+            key={k}
+            accessibilityRole="button"
+            onPress={() => router.push(`/stop/add?kind=${k}`)}
+            style={({ pressed }) => ({ flex: 1, minHeight: 64, borderRadius: 18, backgroundColor: t.surface, borderWidth: 2, borderColor: t.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, opacity: pressed ? 0.8 : 1 })}
+          >
+            <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: fixed.heroBg, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={KIND_ICON[k]} size={18} color={KIND_COLOR[k]} />
+            </View>
+            <Text style={{ color: t.text, fontSize: 18, fontWeight: '800' }}>{k === 'drop' ? 'Drop' : 'Collection'}</Text>
+            <Ionicons name="add" size={20} color={t.quiet} />
+          </Pressable>
+        ))}
+      </View>
+
+      {ordered.map((s, i) => {
         const done = s.status !== 'todo';
+        const isNext = s.id === next?.id;
         return (
           <Pressable
             key={s.id}
             accessibilityRole="button"
+            accessibilityLabel={`${i + 1}. ${KIND_LABEL[s.kind]}, ${s.name}, ${s.parcels} ${s.parcels === 1 ? 'parcel' : 'parcels'}`}
             onPress={() => router.push(`/stop/${s.id}`)}
             style={({ pressed }) => ({
-              flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 18,
-              backgroundColor: t.surface, borderWidth: 1, borderColor: s.id === next?.id ? t.accent : t.line,
-              opacity: done ? 0.55 : pressed ? 0.85 : 1,
+              flexDirection: 'row', alignItems: 'stretch', borderRadius: 18, overflow: 'hidden',
+              backgroundColor: t.surface, borderWidth: isNext ? 2 : 1, borderColor: isNext ? t.accent : t.line,
+              opacity: done ? 0.5 : pressed ? 0.85 : 1,
             })}
           >
-            <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: fixed.heroBg, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: done ? fixed.heroQuiet : KIND_COLOR[s.kind], fontWeight: '900', fontSize: 16 }}>{done ? (s.status === 'done' ? '✓' : '✕') : i + 1}</Text>
-            </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-              <Tag label={KIND_LABEL[s.kind]} color={KIND_COLOR[s.kind]} />
-              <Text numberOfLines={1} style={{ color: t.text, fontSize: 18, fontWeight: '800', textDecorationLine: done ? 'line-through' : 'none' }}>{s.name}</Text>
-              {s.address ? <Text numberOfLines={1} style={{ color: t.quiet, fontSize: 14 }}>{s.address}</Text> : null}
-            </View>
-            <View style={{ alignItems: 'center' }}>
-              <Text style={{ color: t.text, fontSize: 26, fontWeight: '900' }}>{s.parcels}</Text>
-              <Text style={{ color: t.quiet, fontSize: 12 }}>{s.parcels === 1 ? 'parcel' : 'parcels'}</Text>
+            <View style={{ width: 8, backgroundColor: done ? t.line : KIND_COLOR[s.kind] }} />
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m }}>
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: fixed.heroBg, alignItems: 'center', justifyContent: 'center' }}>
+                {done
+                  ? <Ionicons name={s.status === 'done' ? 'checkmark' : 'close'} size={24} color={fixed.heroQuiet} />
+                  : <Text style={{ color: KIND_COLOR[s.kind], fontWeight: '900', fontSize: 18 }}>{i + 1}</Text>}
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name={KIND_ICON[s.kind]} size={14} color={t.quiet} />
+                  <Text style={{ color: t.quiet, fontSize: 13, fontWeight: '800', letterSpacing: 0.5 }}>{KIND_LABEL[s.kind].toUpperCase()}{isNext ? ' · NEXT' : ''}</Text>
+                </View>
+                <Text numberOfLines={1} style={{ color: t.text, fontSize: 18, fontWeight: '800', textDecorationLine: done ? 'line-through' : 'none' }}>{s.name}</Text>
+                {s.address ? <Text numberOfLines={1} style={{ color: t.quiet, fontSize: 14 }}>{s.address}</Text> : null}
+              </View>
+              <View style={{ minWidth: 48, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: t.dark ? '#3A423F' : '#EEF0EA', alignItems: 'center' }}>
+                <Ionicons name="cube-outline" size={16} color={t.quiet} />
+                <Text style={{ color: t.text, fontSize: 20, fontWeight: '900' }}>{s.parcels}</Text>
+              </View>
             </View>
           </Pressable>
         );
       })}
 
       {shift ? (
-        <Button label={`End shift (${CAPACITY_LABEL[shift.capacity].toLowerCase()} space)`} kind="secondary" onPress={() => router.push(`/journey/${shift.id}`)} />
+        <Button label={`End shift · ${shiftTime ?? ''} on shift`} kind="secondary" onPress={() => router.push(`/journey/${shift.id}`)} />
       ) : starting ? (
-        <View style={{ gap: space.m }}>
+        <View style={{ gap: space.m, backgroundColor: t.surface, borderRadius: 18, padding: space.m, borderWidth: 1, borderColor: t.line }}>
           <Choice label="Space free in the van" options={CAPACITIES.map(c => ({ value: c, label: CAPACITY_LABEL[c] }))} value={capacity} onChange={setCapacity} />
           <Pair>
             <Half><Field label="Odometer" value={odo} onChangeText={setOdo} keyboardType="decimal-pad" /></Half>
@@ -132,12 +204,34 @@ export default function Run() {
           <Button label="Start shift" onPress={() => void startShift()} />
         </View>
       ) : (
-        <Button label="Start shift: log miles and fuel or charge" kind="secondary" onPress={() => setStarting(true)} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setStarting(true)}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 18, borderWidth: 2, borderColor: t.line, opacity: pressed ? 0.8 : 1 })}
+        >
+          <Ionicons name="speedometer-outline" size={26} color={t.text} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: t.text, fontSize: 18, fontWeight: '800' }}>Start shift</Text>
+            <Text style={{ color: t.quiet, fontSize: 14 }}>{vehicle?.powertrain === 'electric' ? 'Miles and battery' : 'Miles and fuel'}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={22} color={t.quiet} />
+        </Pressable>
       )}
 
-      <Pressable onPress={() => router.push('/collections')} accessibilityRole="button" style={{ paddingVertical: space.s }}>
-        <Body quiet>PACKLESS collections near your run: see examples →</Body>
-      </Pressable>
+      {todo.length > 0 && (
+        <Pressable
+          onPress={() => router.push('/collections')}
+          accessibilityRole="button"
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 18, backgroundColor: fixed.heroBg, opacity: pressed ? 0.85 : 1 })}
+        >
+          <Ionicons name="leaf" size={26} color={fixed.packless} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: fixed.heroText, fontSize: 17, fontWeight: '800' }}>PACKLESS collections on your way</Text>
+            <Text style={{ color: fixed.heroQuiet, fontSize: 14 }}>See how they'll look (examples)</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={22} color={fixed.heroQuiet} />
+        </Pressable>
+      )}
     </Screen>
   );
 }

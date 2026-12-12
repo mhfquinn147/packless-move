@@ -55,6 +55,11 @@ class PacklessNavModule : Module() {
       appContext.reactContext?.let { PacklessRunStore.take(it) } ?: "[]"
     }
 
+    // Today's run as a map (numbered pins).
+    View(PacklessRunMapView::class) {
+      Prop("stops") { view: PacklessRunMapView, json: String -> view.setStops(json) }
+    }
+
     OnActivityResult { _, payload ->
       if (payload.requestCode != REQUEST) return@OnActivityResult
       val result = payload.data?.getStringExtra("result")
