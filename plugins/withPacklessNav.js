@@ -1,11 +1,11 @@
 // Expo config plugin: lets the local "packless-nav" module (Ferrostar + Jetpack Compose) build.
-// - raises the project's Kotlin to 2.3 (the Ferrostar libraries are built with Kotlin 2.3,
+// - raises the project's Kotlin to 2.2 (the Ferrostar libraries are built with Kotlin 2.3,
 //   which React Native's default Kotlin 2.1 can't read), and adds the matching Compose compiler plugin
 // - raises minSdk to 26, which the navigation libraries need
 const { withProjectBuildGradle, withGradleProperties } = require('expo/config-plugins');
 
-// Same Kotlin as WhichDoor's native app, which builds Ferrostar 0.55 fine.
-const KOTLIN = '2.3.20';
+// Kotlin 2.2.20: the newest Expo SDK 54 supports, and it can read the Kotlin 2.3 libraries Ferrostar ships.
+const KOTLIN = '2.2.20';
 
 function setProperty(props, key, value) {
   const existing = props.find(p => p.type === 'property' && p.key === key);
