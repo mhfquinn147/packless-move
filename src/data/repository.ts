@@ -1,6 +1,6 @@
 // The app talks to this interface only. Phase 1 uses the on-phone adapter (localRepository).
 // The PACKLESS backend adapter will implement the same interface once the handover is ready.
-import type { EvidenceEdit, Journey, JourneyEvidence, Opportunity, SavedRoute, Vehicle } from '@/domain/types';
+import type { EvidenceEdit, Journey, JourneyEvidence, Opportunity, SavedRoute, Stop, Vehicle } from '@/domain/types';
 
 export interface Repository {
   // Vehicles
@@ -25,6 +25,11 @@ export interface Repository {
   listRoutes(): Promise<SavedRoute[]>;
   saveRoute(r: SavedRoute): Promise<void>;
   deleteRoute(id: string): Promise<void>;
+
+  // Today's run
+  listStops(day: string): Promise<Stop[]>;
+  saveStop(s: Stop): Promise<void>;
+  deleteStop(id: string): Promise<void>;
 
   // Settings
   getSetting(key: string): Promise<string | null>;

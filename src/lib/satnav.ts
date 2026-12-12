@@ -9,16 +9,29 @@ export function ownSatNavReady(): boolean {
   return navAvailable() && ROUTING_URL !== '';
 }
 
-export async function navigate(j: Journey, v: Vehicle | null): Promise<NavResult | 'handed-off'> {
-  if (ownSatNavReady() && typeof j.destLat === 'number' && typeof j.destLon === 'number') {
+export interface Destination {
+  name: string;
+  /** Typed address, used when handing off to Google Maps. */
+  address?: string;
+  lat?: number | null;
+  lon?: number | null;
+}
+
+/** Drives to a place with our own sat nav when it can, otherwise hands off to Google Maps. */
+export async function navigateTo(d: Destination, v: Vehicle | null): Promise<NavResult | 'handed-off'> {
+  if (ownSatNavReady() && typeof d.lat === 'number' && typeof d.lon === 'number') {
     return startNavigation({
-      lat: j.destLat,
-      lon: j.destLon,
-      name: j.destination,
+      lat: d.lat,
+      lon: d.lon,
+      name: d.name,
       routingUrl: ROUTING_URL,
       vehicle: v?.vehicleClass === 'car' ? 'car' : 'van',
     });
   }
-  await openInGoogleMaps(j.destination);
+  await openInGoogleMaps(d.address || d.name);
   return 'handed-off';
+}
+
+export function navigate(j: Journey, v: Vehicle | null): Promise<NavResult | 'handed-off'> {
+  return navigateTo({ name: j.destination, lat: j.destLat, lon: j.destLon }, v);
 }

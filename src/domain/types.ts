@@ -104,3 +104,25 @@ export interface Opportunity {
   collectBy: string;
   handoverBy: string;
 }
+
+/** One stop on today's run: the driver's own drops and collections, and later PACKLESS ones. */
+export type StopKind = 'drop' | 'collection' | 'packless';
+export type StopStatus = 'todo' | 'done' | 'failed';
+
+export interface Stop {
+  id: string;
+  /** Local date the stop belongs to, YYYY-MM-DD. */
+  day: string;
+  kind: StopKind;
+  name: string;
+  address: string;
+  lat: number | null;
+  lon: number | null;
+  door: string | null;
+  parcels: number;
+  note: string;
+  status: StopStatus;
+  order: number;
+  doneAt: string | null;
+  createdAt: string;
+}

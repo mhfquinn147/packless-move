@@ -1,6 +1,6 @@
 // On-phone storage with SQLite. Works with no signal and no backend.
 import * as SQLite from 'expo-sqlite';
-import type { EvidenceEdit, Journey, JourneyEvidence, SavedRoute, Vehicle } from '@/domain/types';
+import type { EvidenceEdit, Journey, JourneyEvidence, SavedRoute, Stop, Vehicle } from '@/domain/types';
 import { newId } from '@/lib/ids';
 import type { Repository } from './repository';
 
@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS evidence_edits (
   old_value TEXT NOT NULL, new_value TEXT NOT NULL, reason TEXT NOT NULL, at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS routes (id TEXT PRIMARY KEY NOT NULL, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS stops (id TEXT PRIMARY KEY NOT NULL, day TEXT NOT NULL, data TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS stops_day ON stops (day);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
 `;
 
@@ -99,6 +101,16 @@ export const localRepository: Repository = {
     open().runSync('DELETE FROM routes WHERE id = ?', id);
   },
 
+  async listStops(day) {
+    return parse<Stop>(open().getAllSync<DataRow>('SELECT data FROM stops WHERE day = ?', day)).sort((a, b) => a.order - b.order);
+  },
+  async saveStop(st) {
+    open().runSync('INSERT OR REPLACE INTO stops (id, day, data) VALUES (?, ?, ?)', st.id, st.day, JSON.stringify(st));
+  },
+  async deleteStop(id) {
+    open().runSync('DELETE FROM stops WHERE id = ?', id);
+  },
+
   async getSetting(key) {
     const row = open().getFirstSync<{ value: string }>('SELECT value FROM settings WHERE key = ?', key);
     return row ? row.value : null;
@@ -110,7 +122,7 @@ export const localRepository: Repository = {
   async wipe() {
     const d = open();
     d.withTransactionSync(() => {
-      for (const t of ['vehicles', 'journeys', 'evidence', 'evidence_edits', 'routes', 'settings']) d.runSync(`DELETE FROM ${t}`);
+      for (const t of ['vehicles', 'journeys', 'evidence', 'evidence_edits', 'routes', 'stops', 'settings']) d.runSync(`DELETE FROM ${t}`);
     });
   },
 };

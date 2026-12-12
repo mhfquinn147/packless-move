@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { font, space, useTheme } from './theme';
+import { fixed, font, space, useTheme } from './theme';
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const t = useTheme();
@@ -182,5 +182,59 @@ export function BigButton({ label, onPress, disabled = false }: { label: string;
     >
       <Text style={{ color: t.onAccent, fontSize: 22, fontWeight: '800' }}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** The bold graphite band at the top of a screen, the same in light and dark mode. */
+export function Hero({ children }: { children: ReactNode }) {
+  return <View style={{ backgroundColor: fixed.heroBg, borderRadius: 24, padding: space.l, gap: space.m }}>{children}</View>;
+}
+
+export function HeroTitle({ children, sub }: { children: ReactNode; sub?: string }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <Text accessibilityRole="header" style={{ color: fixed.heroText, fontSize: 30, fontWeight: '800' }}>{children}</Text>
+      {sub ? <Text style={{ color: fixed.heroQuiet, fontSize: font.small }}>{sub}</Text> : null}
+    </View>
+  );
+}
+
+/** A big number in the hero band. */
+export function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text style={{ color: fixed.heroAccent, fontSize: 40, fontWeight: '900', lineHeight: 44 }}>{value}</Text>
+      <Text style={{ color: fixed.heroQuiet, fontSize: 14, fontWeight: '600' }}>{label}</Text>
+    </View>
+  );
+}
+
+/** A small coloured label on a graphite chip, e.g. DROP / COLLECTION. */
+export function Tag({ label, color }: { label: string; color: string }) {
+  return (
+    <View style={{ alignSelf: 'flex-start', backgroundColor: fixed.heroBg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+      <Text style={{ color, fontSize: 12, fontWeight: '800', letterSpacing: 0.6 }}>{label.toUpperCase()}</Text>
+    </View>
+  );
+}
+
+/** - 3 + for a count, with big targets. */
+export function Stepper({ label, value, onChange, min = 0 }: { label: string; value: number; onChange: (n: number) => void; min?: number }) {
+  const t = useTheme();
+  const btn = (txt: string, next: number, name: string) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={() => onChange(Math.max(min, next))}
+      style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: t.line, backgroundColor: t.surface }}>
+      <Text style={{ color: t.text, fontSize: 30, fontWeight: '800' }}>{txt}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={{ gap: space.xs }}>
+      <Text style={{ color: t.text, fontSize: font.small, fontWeight: '600' }}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.l }}>
+        {btn('−', value - 1, `Fewer ${label.toLowerCase()}`)}
+        <Text style={{ color: t.text, fontSize: 40, fontWeight: '900', minWidth: 56, textAlign: 'center' }}>{value}</Text>
+        {btn('+', value + 1, `More ${label.toLowerCase()}`)}
+      </View>
+    </View>
   );
 }

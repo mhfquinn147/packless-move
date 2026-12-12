@@ -48,6 +48,8 @@ export default function RootLayout() {
           <Stack.Screen name="sign-in" options={{ headerShown: false }} />
           <Stack.Screen name="journey/[id]" options={{ title: 'Journey' }} />
           <Stack.Screen name="vehicle" options={{ title: 'Vehicle' }} />
+          <Stack.Screen name="stop/add" options={{ title: 'Add a stop', presentation: 'modal' }} />
+          <Stack.Screen name="stop/[id]" options={{ title: 'Stop' }} />
         </Stack>
       )}
     </SafeAreaProvider>

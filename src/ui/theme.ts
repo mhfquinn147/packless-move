@@ -47,5 +47,16 @@ export function useTheme(): Theme {
   return useColorScheme() === 'dark' ? dark : light;
 }
 
+/** Colours that stay the same in light and dark, for the bold header band and stop types. */
+export const fixed = {
+  heroBg: brand.graphite,
+  heroText: brand.warmWhite,
+  heroQuiet: '#B9C1BC',
+  heroAccent: brand.lime,
+  drop: '#A3E635', // lime, on graphite
+  collection: '#FBBF24', // amber, on graphite
+  packless: '#7DD3FC', // sky, on graphite
+};
+
 export const space = { xs: 4, s: 8, m: 16, l: 24, xl: 32 };
 export const font = { title: 28, heading: 20, body: 17, small: 15 };

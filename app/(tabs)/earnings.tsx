@@ -46,7 +46,7 @@ export default function Earnings() {
           <Figure label="Extra miles" value={String(t?.extraMiles ?? 0)} estimated />
         </Row>
         <Row>
-          <Figure label="Energy cost logged" value={money(t?.energyCost ?? 0)} estimated={t?.costEstimated ?? false} />
+          <Figure label="Fuel and charging logged" value={money(t?.energyCost ?? 0)} estimated={t?.costEstimated ?? false} />
         </Row>
         <Body quiet>Earnings per extra mile and per extra hour appear here once there are paid collections to compare against.</Body>
       </Panel>

@@ -1,110 +1,138 @@
-import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CAPACITY_LABEL, parseNumber } from '@/domain/calc';
-import type { Capacity, Journey, Vehicle } from '@/domain/types';
+import { displayOrder, duration, KIND_LABEL, nextStop, runStats } from '@/domain/run';
+import type { Capacity, Journey, Stop, Vehicle } from '@/domain/types';
 import { createJourney, lastOdometer } from '@/data/journeys';
+import { todaysStops } from '@/data/run';
 import { loadOverview } from '@/data/store';
-import { searchPlaces, type Place } from '@/lib/places';
-import { navigate } from '@/lib/satnav';
-import { Banner, BigButton, Body, Button, Choice, Field, Half, Heading, Pair, Panel, Screen, Title } from '@/ui/components';
+import { navigateTo } from '@/lib/satnav';
+import { BigButton, Body, Button, Choice, Field, Half, Hero, HeroTitle, Pair, Screen, Stat, Tag } from '@/ui/components';
+import { fixed, space, useTheme } from '@/ui/theme';
 
 const CAPACITIES: Capacity[] = ['empty', 'p75', 'p50', 'p25', 'none'];
+const KIND_COLOR = { drop: fixed.drop, collection: fixed.collection, packless: fixed.packless } as const;
 
-export default function Today() {
+function powerWord(v: Vehicle | null): string {
+  if (!v) return '';
+  return v.powertrain === 'electric' ? 'Electric' : v.powertrain === 'hybrid' ? 'Hybrid' : 'Diesel or petrol';
+}
+
+export default function Run() {
   const router = useRouter();
+  const t = useTheme();
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
-  const [active, setActive] = useState<Journey | null>(null);
-  const [todayCount, setTodayCount] = useState(0);
-
-  const [where, setWhere] = useState('');
-  const [found, setFound] = useState<Place[]>([]);
-  const [chosen, setChosen] = useState<Place | null>(null);
-  const [searching, setSearching] = useState(false);
+  const [shift, setShift] = useState<Journey | null>(null);
+  const [stops, setStops] = useState<Stop[]>([]);
+  const [now, setNow] = useState(Date.now());
+  const [starting, setStarting] = useState(false);
   const [capacity, setCapacity] = useState<Capacity>('p50');
   const [odo, setOdo] = useState('');
-  const [battery, setBattery] = useState('');
+  const [level, setLevel] = useState('');
 
   const load = useCallback(() => {
     (async () => {
       const o = await loadOverview();
       setVehicle(o.vehicle);
-      setActive(o.active);
-      setTodayCount(o.today.length);
+      setShift(o.active);
+      setStops(await todaysStops());
       const last = await lastOdometer();
       if (last !== null) setOdo(prev => (prev === '' ? String(last) : prev));
     })().catch(() => undefined);
   }, []);
   useFocusEffect(load);
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(id); }, []);
 
-  async function find() {
-    if (!where.trim()) return;
-    setSearching(true);
-    setChosen(null);
-    try {
-      const results = await searchPlaces(where);
-      setFound(results);
-      if (results.length === 0) Alert.alert('Nothing found', 'Try a postcode or a fuller address. You can still start without it.');
-    } catch {
-      Alert.alert('No signal for search', 'You can still start the journey and navigate later.');
-    } finally {
-      setSearching(false);
-    }
-  }
+  const stats = runStats(stops);
+  const next = nextStop(stops);
+  const shiftTime = shift?.startedAt ? duration(now - Date.parse(shift.startedAt)) : null;
+  const levelLabel = vehicle?.powertrain === 'electric' ? 'Battery %' : 'Fuel %';
 
-  async function start() {
-    const dest = chosen ? chosen.name : where.trim();
-    if (!dest) return;
-    const j = await createJourney({
-      destination: dest,
-      destLat: chosen?.lat ?? null,
-      destLon: chosen?.lon ?? null,
-      capacity,
-      odometer: parseNumber(odo),
-      energyPct: parseNumber(battery),
-    });
-    if (!j) { Alert.alert('A journey is already under way', 'Finish it first.'); return; }
-    setWhere(''); setFound([]); setChosen(null); setBattery('');
+  async function startShift() {
+    const j = await createJourney({ destination: "Today's shift", capacity, odometer: parseNumber(odo), energyPct: parseNumber(level) });
+    if (!j) { Alert.alert('A shift is already running'); return; }
+    setStarting(false);
+    setLevel('');
     load();
-    await navigate(j, vehicle);
-    router.push(`/journey/${j.id}`);
   }
 
-  if (active) {
-    return (
-      <Screen>
-        <Title>On the way</Title>
-        <Panel>
-          <Heading>{active.destination}</Heading>
-          <Body quiet>Space: {CAPACITY_LABEL[active.capacity]}</Body>
-        </Panel>
-        <BigButton label="Navigate" onPress={() => void navigate(active, vehicle)} />
-        <Button label="Finish journey" onPress={() => router.push(`/journey/${active.id}`)} />
-        <Body quiet>{todayCount} {todayCount === 1 ? 'journey' : 'journeys'} today</Body>
-      </Screen>
-    );
-  }
-
-  const unit = vehicle?.powertrain === 'electric' ? 'Battery %' : 'Fuel %';
   return (
     <Screen>
-      <Title>Where to?</Title>
-      <Field label="Destination" value={chosen ? chosen.name : where} onChangeText={t => { setWhere(t); setChosen(null); }} placeholder="Postcode, address or place" />
-      {!chosen && where.trim() !== '' && <Button label={searching ? 'Searching…' : 'Find it'} kind="secondary" disabled={searching} onPress={() => void find()} />}
-      {!chosen && found.map(p => (
-        <Button key={`${p.lat},${p.lon}`} kind="secondary" label={p.address ? `${p.name} · ${p.address}` : p.name} onPress={() => { setChosen(p); setFound([]); }} />
-      ))}
-      {chosen?.door ? <Body quiet>Door: {chosen.door}</Body> : null}
+      <Hero>
+        <HeroTitle sub={[vehicle ? `${vehicle.make} ${vehicle.model}` : null, powerWord(vehicle)].filter(Boolean).join(' · ')}>
+          {new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+        </HeroTitle>
+        <View style={{ flexDirection: 'row', gap: space.m }}>
+          <Stat value={String(stats.left)} label={stats.left === 1 ? 'stop left' : 'stops left'} />
+          <Stat value={String(stats.parcelsLeft)} label="parcels to go" />
+          <Stat value={shiftTime ?? '–'} label={shift ? 'on shift' : 'shift not started'} />
+        </View>
+        {stats.total > 0 && (
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: '#3A423F', overflow: 'hidden' }}>
+            <View style={{ width: `${Math.round(((stats.done + stats.failed) / stats.total) * 100)}%`, height: 8, backgroundColor: fixed.heroAccent }} />
+          </View>
+        )}
+      </Hero>
 
-      <Choice label="Space free" options={CAPACITIES.map(c => ({ value: c, label: CAPACITY_LABEL[c] }))} value={capacity} onChange={setCapacity} />
+      {next ? (
+        <BigButton label={`Drive to ${next.name}`} onPress={() => void navigateTo({ name: next.name, address: next.address, lat: next.lat, lon: next.lon }, vehicle)} />
+      ) : (
+        <BigButton label={stats.total ? 'All done. Add a stop' : 'Add your first stop'} onPress={() => router.push('/stop/add')} />
+      )}
+
       <Pair>
-        <Half><Field label="Odometer" value={odo} onChangeText={setOdo} keyboardType="decimal-pad" /></Half>
-        <Half><Field label={unit} value={battery} onChangeText={setBattery} keyboardType="number-pad" /></Half>
+        <Half><Button label="+ Drop" kind="secondary" onPress={() => router.push('/stop/add?kind=drop')} /></Half>
+        <Half><Button label="+ Collection" kind="secondary" onPress={() => router.push('/stop/add?kind=collection')} /></Half>
       </Pair>
 
-      <BigButton label="Start" disabled={!where.trim() && !chosen} onPress={() => void start()} />
+      {displayOrder(stops).map((s, i) => {
+        const done = s.status !== 'todo';
+        return (
+          <Pressable
+            key={s.id}
+            accessibilityRole="button"
+            onPress={() => router.push(`/stop/${s.id}`)}
+            style={({ pressed }) => ({
+              flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 18,
+              backgroundColor: t.surface, borderWidth: 1, borderColor: s.id === next?.id ? t.accent : t.line,
+              opacity: done ? 0.55 : pressed ? 0.85 : 1,
+            })}
+          >
+            <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: fixed.heroBg, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: done ? fixed.heroQuiet : KIND_COLOR[s.kind], fontWeight: '900', fontSize: 16 }}>{done ? (s.status === 'done' ? '✓' : '✕') : i + 1}</Text>
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <Tag label={KIND_LABEL[s.kind]} color={KIND_COLOR[s.kind]} />
+              <Text numberOfLines={1} style={{ color: t.text, fontSize: 18, fontWeight: '800', textDecorationLine: done ? 'line-through' : 'none' }}>{s.name}</Text>
+              {s.address ? <Text numberOfLines={1} style={{ color: t.quiet, fontSize: 14 }}>{s.address}</Text> : null}
+            </View>
+            <View style={{ alignItems: 'center' }}>
+              <Text style={{ color: t.text, fontSize: 26, fontWeight: '900' }}>{s.parcels}</Text>
+              <Text style={{ color: t.quiet, fontSize: 12 }}>{s.parcels === 1 ? 'parcel' : 'parcels'}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
 
-      <Banner>Collections: examples only until the PACKLESS pilot starts.</Banner>
+      {shift ? (
+        <Button label={`End shift (${CAPACITY_LABEL[shift.capacity].toLowerCase()} space)`} kind="secondary" onPress={() => router.push(`/journey/${shift.id}`)} />
+      ) : starting ? (
+        <View style={{ gap: space.m }}>
+          <Choice label="Space free in the van" options={CAPACITIES.map(c => ({ value: c, label: CAPACITY_LABEL[c] }))} value={capacity} onChange={setCapacity} />
+          <Pair>
+            <Half><Field label="Odometer" value={odo} onChangeText={setOdo} keyboardType="decimal-pad" /></Half>
+            <Half><Field label={levelLabel} value={level} onChangeText={setLevel} keyboardType="number-pad" /></Half>
+          </Pair>
+          <Button label="Start shift" onPress={() => void startShift()} />
+        </View>
+      ) : (
+        <Button label="Start shift: log miles and fuel or charge" kind="secondary" onPress={() => setStarting(true)} />
+      )}
+
+      <Pressable onPress={() => router.push('/collections')} accessibilityRole="button" style={{ paddingVertical: space.s }}>
+        <Body quiet>PACKLESS collections near your run: see examples →</Body>
+      </Pressable>
     </Screen>
   );
 }

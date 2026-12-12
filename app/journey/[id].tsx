@@ -15,8 +15,8 @@ const KEYS: ReadingKey[] = ['startOdometer', 'endOdometer', 'startEnergyPct', 'e
 const LABELS: Record<ReadingKey, string> = {
   startOdometer: 'Start odometer',
   endOdometer: 'End odometer',
-  startEnergyPct: 'Start %',
-  endEnergyPct: 'End %',
+  startEnergyPct: 'Start battery or fuel %',
+  endEnergyPct: 'End battery or fuel %',
   energyUsed: 'Energy used (kWh or litres)',
   energyCostPence: 'Charging or fuel cost (£)',
 };
@@ -158,12 +158,12 @@ export default function JourneyDetail() {
         <Body quiet>Under way · {CAPACITY_LABEL[journey.capacity]}</Body>
         <Button label="Navigate" onPress={() => void navigate(journey, vehicle)} />
         {!ownSatNavReady() && <Button label="Open in Waze" kind="secondary" onPress={() => void openInWaze(journey.destination)} />}
-        <Heading>Finish</Heading>
+        <Heading>{journey.destination === "Today's shift" ? 'End of shift readings' : 'Finish'}</Heading>
         <Pair>
           <Half>{field('endOdometer')}</Half>
           <Half>{field('endEnergyPct')}</Half>
         </Pair>
-        <BigButton label="Finish journey" onPress={() => void finish()} />
+        <BigButton label={journey.destination === "Today's shift" ? 'End shift' : 'Finish journey'} onPress={() => void finish()} />
         <More label="More details">{details}</More>
         <Button label="Delete journey" kind="danger" onPress={remove} />
       </Screen>
