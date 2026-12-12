@@ -40,6 +40,8 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     env:
+      # Our routing server for the in-app sat nav. Empty = the sat nav stays hidden.
+      EXPO_PUBLIC_ROUTING_URL: ${{ secrets.PACKLESS_ROUTING_URL }}
       HAS_KEYSTORE: ${{ secrets.PACKLESS_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4

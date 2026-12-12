@@ -21,6 +21,7 @@ PACKLESS Move is the native Android driver app for PACKLESS. Phase 1 is a founde
 - **Calculations.** Miles driven, extra miles, kWh used (measured, or estimated from the battery drop), cost, efficiency and cost per mile. Each is labelled measured or estimated.
 - **Corrections with an audit trail.** Changing a completed journey needs a reason and is kept in a correction history.
 - **Journey history** and a running total of costs.
+- **Our own sat nav.** Turn-by-turn directions with spoken turns, using Ferrostar on MapLibre (the same engine as WhichDoor) and the same routing server. It needs the `PACKLESS_ROUTING_URL` secret; without it, the app falls back to Google Maps and Waze.
 - **Collections.** Clearly labelled demonstration examples only, with a spoken alert preview. Nothing can be accepted.
 - **Light and dark mode**, large touch targets and brand colours.
 
@@ -53,6 +54,7 @@ Signing secrets, which you add under GitHub, then Settings, then Secrets and var
 | `PACKLESS_KEYSTORE_PASSWORD` | Keystore password |
 | `PACKLESS_KEY_ALIAS` | Key alias |
 | `PACKLESS_KEY_PASSWORD` | Key password |
+| `PACKLESS_ROUTING_URL` | The routing server for the in-app sat nav (same as WhichDoor's) |
 
 Nothing is ever published to Google Play automatically.
 

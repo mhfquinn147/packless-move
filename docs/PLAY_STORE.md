@@ -15,8 +15,9 @@
 
 | Question | Phase 1 answer | Why |
 | --- | --- | --- |
-| Does the app collect or share user data? | No data leaves the device | Everything is stored on the phone in SQLite. There are no network calls to PACKLESS. |
-| Location | Not collected | No location permission is requested |
+| Does the app collect or share user data? | Journey records stay on the device | Stored on the phone in SQLite; nothing is sent to PACKLESS. |
+| Location | Used while navigating, not stored | The in-app sat nav uses precise location in the foreground (a location foreground service keeps it going if the screen locks). The start point and destination are sent to our routing server to plan the route. |
+| Search words | Sent to look up a place | The destination typed into "Where to?" is sent to the WhichDoor place search (same owner) to find it. |
 | Photos | Not collected | No camera use in Phase 1 |
 | Data deletion | In-app: Profile, then "Delete everything on this phone" | Local data only |
 
@@ -24,7 +25,7 @@ Opening Google Maps or Waze hands the destination to that app. Check how Play tr
 
 ## Permissions
 
-Phase 1 requests no runtime permissions. Background location, microphone and overlay permissions are explicitly blocked in `app.json`.
+Location (precise and approximate) is requested the first time the in-app sat nav starts, and used only while it runs. Background location, microphone and overlay permissions are blocked in `app.json`. Foreground service (location) and notifications are needed for navigation to keep running with the screen off; write the Play declaration for them before submitting.
 
 Later phases will need these, each with a justification written at the time:
 - camera, for QR codes and evidence photos

@@ -34,6 +34,9 @@ export interface Journey {
   vehicleId: string;
   origin: string;
   destination: string;
+  /** Where the destination is, when it was found by search (for our own sat nav). */
+  destLat?: number | null;
+  destLon?: number | null;
   plannedDeparture: string | null; // ISO
   expectedArrival: string | null; // ISO
   capacity: Capacity;

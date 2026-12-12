@@ -2,10 +2,11 @@ import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CAPACITY_LABEL, parseNumber } from '@/domain/calc';
-import type { Capacity, Journey, JourneyType, SavedRoute, Vehicle } from '@/domain/types';
-import { emptyEvidence, repo } from '@/data/store';
+import type { Capacity, Journey, JourneyType, SavedRoute } from '@/domain/types';
+import { createJourney } from '@/data/journeys';
+import { repo } from '@/data/store';
 import { newId } from '@/lib/ids';
-import { Body, Button, Choice, Field, Heading, Panel, Screen, Title } from '@/ui/components';
+import { Body, Button, Choice, Field, Half, Heading, More, Pair, Screen, Title } from '@/ui/components';
 
 const TYPES: { value: JourneyType; label: string }[] = [
   { value: 'existing', label: 'Existing journey' },
@@ -14,10 +15,11 @@ const TYPES: { value: JourneyType; label: string }[] = [
   { value: 'dedicated', label: 'Dedicated collection' },
 ];
 const CAPACITIES: Capacity[] = ['empty', 'p75', 'p50', 'p25', 'none'];
+const STATUS: Record<Journey['status'], string> = { planned: 'Planned', active: 'Under way', completed: 'Done' };
 
-export default function JourneyTab() {
+export default function Journeys() {
   const router = useRouter();
-  const [vehicle, setVehicle] = useState<Vehicle | null>(null);
+  const [history, setHistory] = useState<Journey[]>([]);
   const [routes, setRoutes] = useState<SavedRoute[]>([]);
   const [type, setType] = useState<JourneyType>('existing');
   const [origin, setOrigin] = useState('');
@@ -27,92 +29,78 @@ export default function JourneyTab() {
   const [maxMiles, setMaxMiles] = useState('');
   const [maxMinutes, setMaxMinutes] = useState('');
   const [minEarn, setMinEarn] = useState('');
-  const [odometer, setOdometer] = useState('');
-  const [battery, setBattery] = useState('');
 
-  useFocusEffect(useCallback(() => {
+  const load = useCallback(() => {
     (async () => {
-      const [vs, id, rs] = await Promise.all([repo.listVehicles(), repo.activeVehicleId(), repo.listRoutes()]);
-      setVehicle(vs.find(v => v.id === id) ?? vs[0] ?? null);
+      const [js, rs] = await Promise.all([repo.listJourneys(), repo.listRoutes()]);
+      setHistory(js);
       setRoutes(rs);
     })().catch(() => undefined);
-  }, []));
+  }, []);
+  useFocusEffect(load);
 
-  const ready = !!vehicle && origin.trim() !== '' && destination.trim() !== '';
+  const ready = destination.trim() !== '';
 
-  async function create(start: boolean) {
-    if (!vehicle) return;
-    const active = (await repo.listJourneys()).find(j => j.status === 'active');
-    if (start && active) {
-      Alert.alert('A journey is already under way', 'Finish it first, from the Today screen.');
-      return;
-    }
-    const now = new Date().toISOString();
-    const minPounds = parseNumber(minEarn);
-    const j: Journey = {
-      id: newId(),
-      type,
-      status: start ? 'active' : 'planned',
-      vehicleId: vehicle.id,
-      origin: origin.trim(),
-      destination: destination.trim(),
-      plannedDeparture: start ? now : null,
-      expectedArrival: null,
-      capacity,
+  async function plan() {
+    const pounds = parseNumber(minEarn);
+    const j = await createJourney({
+      destination, origin, type, capacity, startNow: false,
+      odometer: null, energyPct: null,
+      plannedMiles: parseNumber(planned),
       maxExtraMiles: parseNumber(maxMiles),
       maxExtraMinutes: parseNumber(maxMinutes),
-      minExtraEarningsPence: minPounds === null ? null : Math.round(minPounds * 100),
-      plannedMiles: parseNumber(planned),
-      createdAt: now,
-      startedAt: start ? now : null,
-      endedAt: null,
-    };
-    await repo.saveJourney(j);
-    const e = emptyEvidence(j.id);
-    e.startOdometer.value = parseNumber(odometer);
-    e.startEnergyPct.value = parseNumber(battery);
-    await repo.saveEvidence(e);
-    router.push(`/journey/${j.id}`);
+      minExtraEarningsPence: pounds === null ? null : Math.round(pounds * 100),
+    });
+    if (j) router.push(`/journey/${j.id}`);
   }
 
   async function saveRoute() {
-    await repo.saveRoute({ id: newId(), name: `${origin.trim()} → ${destination.trim()}`, origin: origin.trim(), destination: destination.trim(), plannedMiles: parseNumber(planned) });
-    setRoutes(await repo.listRoutes());
+    await repo.saveRoute({ id: newId(), name: `${origin.trim() || 'Start'} → ${destination.trim()}`, origin: origin.trim(), destination: destination.trim(), plannedMiles: parseNumber(planned) });
+    load();
+  }
+
+  async function startRoute(r: SavedRoute) {
+    const j = await createJourney({ destination: r.destination, origin: r.origin, capacity: 'p50', odometer: null, energyPct: null, plannedMiles: r.plannedMiles, type: 'recurring' });
+    if (!j) { Alert.alert('A journey is already under way', 'Finish it first.'); return; }
+    router.push(`/journey/${j.id}`);
   }
 
   return (
     <Screen>
-      <Title>Journey</Title>
-      <Body quiet>Log a journey you're already making. Your own sat nav still does the driving.</Body>
+      <Title>Journeys</Title>
 
       {routes.length > 0 && (
-        <Panel>
+        <>
           <Heading>Your routes</Heading>
-          {routes.map(r => (
-            <Button key={r.id} kind="secondary" label={r.name} onPress={() => { setOrigin(r.origin); setDestination(r.destination); setPlanned(r.plannedMiles === null ? '' : String(r.plannedMiles)); }} />
-          ))}
-        </Panel>
+          {routes.map(r => <Button key={r.id} kind="secondary" label={`Start: ${r.name}`} onPress={() => void startRoute(r)} />)}
+        </>
       )}
 
-      <Choice label="Type of journey" options={TYPES} value={type} onChange={setType} />
-      <Field label="From" value={origin} onChangeText={setOrigin} placeholder="e.g. Depot, Runcorn" />
-      <Field label="To" value={destination} onChangeText={setDestination} placeholder="e.g. Chester" />
-      <Field label="Planned miles (optional)" value={planned} onChangeText={setPlanned} keyboardType="decimal-pad" hint="Used to work out extra miles later." />
-      <Choice label="Space free in the van" options={CAPACITIES.map(c => ({ value: c, label: CAPACITY_LABEL[c] }))} value={capacity} onChange={setCapacity} />
-      <Body quiet>A rough guide only. Always check weight, size and load security yourself.</Body>
+      <Heading>History</Heading>
+      {history.length === 0 ? <Body quiet>No journeys yet. Start one from Today.</Body> : history.slice(0, 30).map(j => (
+        <Button
+          key={j.id}
+          kind="secondary"
+          label={`${new Date(j.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${j.destination} · ${STATUS[j.status]}`}
+          onPress={() => router.push(`/journey/${j.id}`)}
+        />
+      ))}
 
-      <Heading>Your limits for extra work</Heading>
-      <Field label="Most extra miles" value={maxMiles} onChangeText={setMaxMiles} keyboardType="decimal-pad" />
-      <Field label="Most extra minutes" value={maxMinutes} onChangeText={setMaxMinutes} keyboardType="number-pad" />
-      <Field label="Least extra earnings (£)" value={minEarn} onChangeText={setMinEarn} keyboardType="decimal-pad" />
-
-      <Heading>Starting readings</Heading>
-      <Field label="Odometer (miles)" value={odometer} onChangeText={setOdometer} keyboardType="decimal-pad" />
-      <Field label={vehicle?.powertrain === 'electric' ? 'Battery %' : 'Fuel %'} value={battery} onChangeText={setBattery} keyboardType="number-pad" />
-
-      <Button label="Start journey now" disabled={!ready} onPress={() => void create(true)} />
-      <Button label="Save for later" kind="secondary" disabled={!ready} onPress={() => void create(false)} />
-      <Button label="Save this route" kind="secondary" disabled={!ready} onPress={() => void saveRoute()} />
+      <More label="Plan a journey for later">
+        <Choice label="Type" options={TYPES} value={type} onChange={setType} />
+        <Field label="From" value={origin} onChangeText={setOrigin} placeholder="e.g. Depot, Runcorn" />
+        <Field label="To" value={destination} onChangeText={setDestination} placeholder="e.g. Chester" />
+        <Field label="Planned miles" value={planned} onChangeText={setPlanned} keyboardType="decimal-pad" hint="Used to work out extra miles later." />
+        <Choice label="Space free" options={CAPACITIES.map(c => ({ value: c, label: CAPACITY_LABEL[c] }))} value={capacity} onChange={setCapacity} />
+        <Body quiet>A rough guide only. Always check weight, size and load security yourself.</Body>
+        <Pair>
+          <Half><Field label="Most extra miles" value={maxMiles} onChangeText={setMaxMiles} keyboardType="decimal-pad" /></Half>
+          <Half><Field label="Most extra mins" value={maxMinutes} onChangeText={setMaxMinutes} keyboardType="number-pad" /></Half>
+        </Pair>
+        <Field label="Least extra earnings (£)" value={minEarn} onChangeText={setMinEarn} keyboardType="decimal-pad" />
+        <Button label="Save for later" disabled={!ready} onPress={() => void plan()} />
+        <Button label="Save as a regular route" kind="secondary" disabled={!ready} onPress={() => void saveRoute()} />
+      </More>
     </Screen>
   );
 }

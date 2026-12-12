@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { font, space, useTheme } from './theme';
@@ -143,5 +143,44 @@ export function Banner({ children }: { children: ReactNode }) {
     <View style={{ borderLeftWidth: 4, borderLeftColor: t.warn, paddingLeft: space.m, paddingVertical: space.s }}>
       <Text style={{ color: t.text, fontSize: font.small, fontWeight: '600' }}>{children}</Text>
     </View>
+  );
+}
+
+/** Two fields side by side, for quick readings. */
+export function Pair({ children }: { children: ReactNode }) {
+  return <View style={{ flexDirection: 'row', gap: space.m }}>{children}</View>;
+}
+
+export function Half({ children }: { children: ReactNode }) {
+  return <View style={{ flex: 1, minWidth: 0 }}>{children}</View>;
+}
+
+/** A section that stays folded until tapped. */
+export function More({ label, children }: { label: string; children: ReactNode }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: space.m }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ minHeight: 48, justifyContent: 'center' }}>
+        <Text style={{ color: t.text, fontSize: font.body, fontWeight: '700', textDecorationLine: 'underline' }}>{open ? `Hide ${label.toLowerCase()}` : label}</Text>
+      </Pressable>
+      {open ? children : null}
+    </View>
+  );
+}
+
+/** The one big action on a screen. */
+export function BigButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({ minHeight: 72, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accent, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 })}
+    >
+      <Text style={{ color: t.onAccent, fontSize: 22, fontWeight: '800' }}>{label}</Text>
+    </Pressable>
   );
 }

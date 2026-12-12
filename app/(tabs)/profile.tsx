@@ -1,23 +1,19 @@
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import type { Journey, Vehicle } from '@/domain/types';
+import type { Vehicle } from '@/domain/types';
 import { ensureStarterVehicle, repo } from '@/data/store';
 import { signOut } from '@/lib/session';
 import { Body, Button, Heading, Panel, Screen, Title } from '@/ui/components';
 
-const STATUS: Record<Journey['status'], string> = { planned: 'Planned', active: 'Under way', completed: 'Completed' };
-
 export default function Profile() {
   const router = useRouter();
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
-  const [history, setHistory] = useState<Journey[]>([]);
 
   useFocusEffect(useCallback(() => {
     (async () => {
-      const [vs, id, js] = await Promise.all([repo.listVehicles(), repo.activeVehicleId(), repo.listJourneys()]);
+      const [vs, id] = await Promise.all([repo.listVehicles(), repo.activeVehicleId()]);
       setVehicle(vs.find(v => v.id === id) ?? vs[0] ?? null);
-      setHistory(js);
     })().catch(() => undefined);
   }, []));
 
@@ -30,7 +26,6 @@ export default function Profile() {
         onPress: async () => {
           await repo.wipe();
           await ensureStarterVehicle();
-          setHistory([]);
           setVehicle((await repo.listVehicles())[0] ?? null);
         },
       },
@@ -55,16 +50,6 @@ export default function Profile() {
         ) : <Body>No vehicle yet.</Body>}
         <Button label="Edit vehicle" kind="secondary" onPress={() => router.push('/vehicle')} />
       </Panel>
-
-      <Heading>Journey history</Heading>
-      {history.length === 0 ? <Body quiet>No journeys logged yet.</Body> : history.map(j => (
-        <Button
-          key={j.id}
-          kind="secondary"
-          label={`${new Date(j.createdAt).toLocaleDateString('en-GB')} · ${j.origin} → ${j.destination} · ${STATUS[j.status]}`}
-          onPress={() => router.push(`/journey/${j.id}`)}
-        />
-      ))}
 
       <Panel>
         <Heading>Environmental evidence</Heading>

@@ -1,66 +1,110 @@
 import { useCallback, useState } from 'react';
+import { Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { additionalMiles, CAPACITY_LABEL, money } from '@/domain/calc';
-import type { Journey } from '@/domain/types';
-import { demoOpportunities } from '@/data/demoOpportunities';
-import { loadOverview, repo, type Overview } from '@/data/store';
-import { Banner, Body, Button, Figure, Heading, Panel, Row, Screen, Title } from '@/ui/components';
+import { CAPACITY_LABEL, parseNumber } from '@/domain/calc';
+import type { Capacity, Journey, Vehicle } from '@/domain/types';
+import { createJourney, lastOdometer } from '@/data/journeys';
+import { loadOverview } from '@/data/store';
+import { searchPlaces, type Place } from '@/lib/places';
+import { navigate } from '@/lib/satnav';
+import { Banner, BigButton, Body, Button, Choice, Field, Half, Heading, Pair, Panel, Screen, Title } from '@/ui/components';
 
-interface TodayData extends Overview {
-  extraMiles: number;
-  demoCount: number;
-}
-
-async function loadToday(): Promise<TodayData> {
-  const o = await loadOverview();
-  let extra = 0;
-  for (const j of o.today) {
-    const e = await repo.getEvidence(j.id);
-    const x = e ? additionalMiles(e, j.plannedMiles).value : null;
-    if (x !== null) extra += x;
-  }
-  const demo = await demoOpportunities.list();
-  return { ...o, extraMiles: Math.round(extra * 10) / 10, demoCount: demo.length };
-}
+const CAPACITIES: Capacity[] = ['empty', 'p75', 'p50', 'p25', 'none'];
 
 export default function Today() {
   const router = useRouter();
-  const [d, setD] = useState<TodayData | null>(null);
-  useFocusEffect(useCallback(() => { loadToday().then(setD).catch(() => undefined); }, []));
+  const [vehicle, setVehicle] = useState<Vehicle | null>(null);
+  const [active, setActive] = useState<Journey | null>(null);
+  const [todayCount, setTodayCount] = useState(0);
 
-  const active: Journey | null = d?.active ?? null;
+  const [where, setWhere] = useState('');
+  const [found, setFound] = useState<Place[]>([]);
+  const [chosen, setChosen] = useState<Place | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [capacity, setCapacity] = useState<Capacity>('p50');
+  const [odo, setOdo] = useState('');
+  const [battery, setBattery] = useState('');
+
+  const load = useCallback(() => {
+    (async () => {
+      const o = await loadOverview();
+      setVehicle(o.vehicle);
+      setActive(o.active);
+      setTodayCount(o.today.length);
+      const last = await lastOdometer();
+      if (last !== null) setOdo(prev => (prev === '' ? String(last) : prev));
+    })().catch(() => undefined);
+  }, []);
+  useFocusEffect(load);
+
+  async function find() {
+    if (!where.trim()) return;
+    setSearching(true);
+    setChosen(null);
+    try {
+      const results = await searchPlaces(where);
+      setFound(results);
+      if (results.length === 0) Alert.alert('Nothing found', 'Try a postcode or a fuller address. You can still start without it.');
+    } catch {
+      Alert.alert('No signal for search', 'You can still start the journey and navigate later.');
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function start() {
+    const dest = chosen ? chosen.name : where.trim();
+    if (!dest) return;
+    const j = await createJourney({
+      destination: dest,
+      destLat: chosen?.lat ?? null,
+      destLon: chosen?.lon ?? null,
+      capacity,
+      odometer: parseNumber(odo),
+      energyPct: parseNumber(battery),
+    });
+    if (!j) { Alert.alert('A journey is already under way', 'Finish it first.'); return; }
+    setWhere(''); setFound([]); setChosen(null); setBattery('');
+    load();
+    await navigate(j, vehicle);
+    router.push(`/journey/${j.id}`);
+  }
+
+  if (active) {
+    return (
+      <Screen>
+        <Title>On the way</Title>
+        <Panel>
+          <Heading>{active.destination}</Heading>
+          <Body quiet>Space: {CAPACITY_LABEL[active.capacity]}</Body>
+        </Panel>
+        <BigButton label="Navigate" onPress={() => void navigate(active, vehicle)} />
+        <Button label="Finish journey" onPress={() => router.push(`/journey/${active.id}`)} />
+        <Body quiet>{todayCount} {todayCount === 1 ? 'journey' : 'journeys'} today</Body>
+      </Screen>
+    );
+  }
+
+  const unit = vehicle?.powertrain === 'electric' ? 'Battery %' : 'Fuel %';
   return (
     <Screen>
-      <Title>Today</Title>
-      <Body quiet>{d?.vehicle ? `${d.vehicle.make} ${d.vehicle.model}` : 'No vehicle set up'}</Body>
+      <Title>Where to?</Title>
+      <Field label="Destination" value={chosen ? chosen.name : where} onChangeText={t => { setWhere(t); setChosen(null); }} placeholder="Postcode, address or place" />
+      {!chosen && where.trim() !== '' && <Button label={searching ? 'Searching…' : 'Find it'} kind="secondary" disabled={searching} onPress={() => void find()} />}
+      {!chosen && found.map(p => (
+        <Button key={`${p.lat},${p.lon}`} kind="secondary" label={p.address ? `${p.name} · ${p.address}` : p.name} onPress={() => { setChosen(p); setFound([]); }} />
+      ))}
+      {chosen?.door ? <Body quiet>Door: {chosen.door}</Body> : null}
 
-      {active ? (
-        <Panel>
-          <Heading>Journey under way</Heading>
-          <Body>{active.origin} → {active.destination}</Body>
-          <Body quiet>Space: {CAPACITY_LABEL[active.capacity]}</Body>
-          <Button label="Finish this journey" onPress={() => router.push(`/journey/${active.id}`)} />
-        </Panel>
-      ) : (
-        <Panel>
-          <Heading>No journey under way</Heading>
-          <Body>Log the journey you're already making, with the space you have free.</Body>
-          <Button label="Start a journey" onPress={() => router.push('/journey')} />
-        </Panel>
-      )}
+      <Choice label="Space free" options={CAPACITIES.map(c => ({ value: c, label: CAPACITY_LABEL[c] }))} value={capacity} onChange={setCapacity} />
+      <Pair>
+        <Half><Field label="Odometer" value={odo} onChangeText={setOdo} keyboardType="decimal-pad" /></Half>
+        <Half><Field label={unit} value={battery} onChangeText={setBattery} keyboardType="number-pad" /></Half>
+      </Pair>
 
-      <Row>
-        <Figure label="Journeys today" value={String(d?.today.length ?? 0)} />
-        <Figure label="Extra miles today" value={d ? `${d.extraMiles}` : '–'} estimated />
-      </Row>
-      <Row>
-        <Figure label="Earnings today" value={money(0)} />
-        <Figure label="Handovers due" value="0" />
-      </Row>
+      <BigButton label="Start" disabled={!where.trim() && !chosen} onPress={() => void start()} />
 
-      <Heading>Collections on your way</Heading>
-      <Banner>Demonstration only: there are no live PACKLESS collections yet.</Banner>
-      <Button label={`See ${d?.demoCount ?? 0} example collections`} kind="secondary" onPress={() => router.push('/collections')} />
+      <Banner>Collections: examples only until the PACKLESS pilot starts.</Banner>
     </Screen>
   );
 }
