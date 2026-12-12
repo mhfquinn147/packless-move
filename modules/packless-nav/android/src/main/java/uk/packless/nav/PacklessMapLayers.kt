@@ -44,6 +44,7 @@ object PacklessMap {
   }
 
   /** Gentle tilt while driving so the road ahead stays readable; closer and steeper at the stop. */
+  @Composable
   fun camera(mode: MapMode, nearStop: Boolean): NavigationCameraOptions {
     val base = navigationCameraOptions()
     return when {
