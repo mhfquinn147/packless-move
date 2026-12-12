@@ -3,7 +3,11 @@ import { Tabs } from 'expo-router';
 import { useTheme } from '@/ui/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
-const icon = (name: IconName) => ({ color, size }: { color: string; size: number }) => <Ionicons name={name} color={color} size={size} />;
+function icon(name: IconName) {
+  return function TabIcon({ color, size }: { color: string; size: number }) {
+    return <Ionicons name={name} color={color} size={size} />;
+  };
+}
 
 export default function TabsLayout() {
   const t = useTheme();
