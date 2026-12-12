@@ -28,7 +28,11 @@ module.exports = function withPacklessNav(config) {
   config = withAppBuildGradle(config, cfg => {
     let g = cfg.modResults.contents;
     if (!g.includes('coreLibraryDesugaringEnabled')) {
-      g = g.replace(/android\s*\{/, 'android {\n    compileOptions {\n        coreLibraryDesugaringEnabled true\n    }');
+      g = g.replace(
+        /android\s*\{/,
+        'android {\n    compileOptions {\n        coreLibraryDesugaringEnabled true\n    }\n' +
+          "    packaging {\n        resources {\n            excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF']\n        }\n    }",
+      );
       g = g.replace(/dependencies\s*\{/, "dependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'");
     }
     cfg.modResults.contents = g;
