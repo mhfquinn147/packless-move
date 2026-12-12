@@ -1,7 +1,7 @@
 // Expo config plugin: lets the local "packless-nav" module (Ferrostar + Jetpack Compose) build.
 // - raises the project's Kotlin to 2.2 (the Ferrostar libraries are built with Kotlin 2.3,
 //   which React Native's default Kotlin 2.1 can't read), and adds the matching Compose compiler plugin
-// - raises minSdk to 26, which the navigation libraries need
+// - raises minSdk to 29 (Android 10), which the car-screen navigation library needs
 // - turns on Java library desugaring in the app, which the Ferrostar libraries require
 const { withAppBuildGradle, withProjectBuildGradle, withGradleProperties } = require('expo/config-plugins');
 
@@ -39,7 +39,7 @@ module.exports = function withPacklessNav(config) {
     return cfg;
   });
   config = withGradleProperties(config, cfg => {
-    setProperty(cfg.modResults, 'android.minSdkVersion', '26');
+    setProperty(cfg.modResults, 'android.minSdkVersion', '29');
     setProperty(cfg.modResults, 'android.kotlinVersion', KOTLIN);
     return cfg;
   });
