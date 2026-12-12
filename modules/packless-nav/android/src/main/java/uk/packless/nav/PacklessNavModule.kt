@@ -1,0 +1,56 @@
+package uk.packless.nav
+
+import android.app.Activity
+import android.content.Intent
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
+
+class NavRequest : Record {
+  @Field val lat: Double = 0.0
+  @Field val lon: Double = 0.0
+  @Field val name: String = ""
+  @Field val routingUrl: String = ""
+  @Field val vehicle: String = "van"
+  @Field val simulate: Boolean = false
+}
+
+class PacklessNavModule : Module() {
+  private var pending: Promise? = null
+
+  override fun definition() = ModuleDefinition {
+    Name("PacklessNav")
+
+    AsyncFunction("start") { req: NavRequest, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null || req.routingUrl.isBlank()) {
+        promise.resolve("failed")
+        return@AsyncFunction
+      }
+      pending?.resolve("exited")
+      pending = promise
+      val intent = Intent(activity, PacklessNavActivity::class.java)
+        .putExtra("lat", req.lat)
+        .putExtra("lon", req.lon)
+        .putExtra("name", req.name)
+        .putExtra("routingUrl", req.routingUrl)
+        .putExtra("vehicle", req.vehicle)
+        .putExtra("simulate", req.simulate)
+      activity.startActivityForResult(intent, REQUEST)
+    }
+
+    OnActivityResult { _, payload ->
+      if (payload.requestCode != REQUEST) return@OnActivityResult
+      val result = payload.data?.getStringExtra("result")
+        ?: if (payload.resultCode == Activity.RESULT_OK) "arrived" else "exited"
+      pending?.resolve(result)
+      pending = null
+    }
+  }
+
+  companion object {
+    private const val REQUEST = 4721
+  }
+}

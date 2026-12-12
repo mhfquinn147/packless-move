@@ -1,0 +1,210 @@
+package uk.packless.nav
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.stadiamaps.ferrostar.composeui.config.VisualNavigationViewConfig
+import com.stadiamaps.ferrostar.composeui.notification.DefaultForegroundNotificationBuilder
+import com.stadiamaps.ferrostar.composeui.runtime.KeepScreenOnDisposableEffect
+import com.stadiamaps.ferrostar.core.AndroidTtsObserver
+import com.stadiamaps.ferrostar.core.AndroidTtsStatusListener
+import com.stadiamaps.ferrostar.core.DefaultNavigationViewModel
+import com.stadiamaps.ferrostar.core.FerrostarCore
+import com.stadiamaps.ferrostar.core.annotation.valhalla.valhallaExtendedOSRMAnnotationPublisher
+import com.stadiamaps.ferrostar.core.http.OkHttpClientProvider.Companion.toOkHttpClientProvider
+import com.stadiamaps.ferrostar.core.location.NavigationLocationProvider
+import com.stadiamaps.ferrostar.core.location.SimulatedLocationProvider
+import com.stadiamaps.ferrostar.core.location.toUserLocation
+import com.stadiamaps.ferrostar.core.service.FerrostarForegroundServiceManager
+import com.stadiamaps.ferrostar.googleplayservices.FusedNavigationLocationProvider
+import com.stadiamaps.ferrostar.maplibreui.runtime.navigationCameraOptions
+import com.stadiamaps.ferrostar.maplibreui.runtime.rememberNavigationMapState
+import com.stadiamaps.ferrostar.maplibreui.views.DynamicallyOrientingNavigationView
+import java.time.Duration
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import org.maplibre.compose.style.BaseStyle
+import uniffi.ferrostar.CourseFiltering
+import uniffi.ferrostar.GeographicCoordinate
+import uniffi.ferrostar.NavigationControllerConfig
+import uniffi.ferrostar.RouteDeviationTracking
+import uniffi.ferrostar.TripState
+import uniffi.ferrostar.Waypoint
+import uniffi.ferrostar.WaypointAdvanceMode
+import uniffi.ferrostar.WaypointKind
+import uniffi.ferrostar.WellKnownRouteProvider
+import uniffi.ferrostar.stepAdvanceDistanceEntryAndExit
+import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
+
+/**
+ * Full-screen turn-by-turn navigation to one destination, with spoken directions.
+ * Location is used only while this screen is open (a location foreground service keeps it
+ * going if the phone locks). Nothing about the trip is stored or sent anywhere except the
+ * route request to our routing server.
+ */
+class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
+  private var core: FerrostarCore? = null
+  private var tts: AndroidTtsObserver? = null
+  private var provider: NavigationLocationProvider? = null
+  private val model = mutableStateOf<DefaultNavigationViewModel?>(null)
+  private val status = mutableStateOf("Finding your route…")
+  private var finished = false
+
+  private val askLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+    if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true || granted[Manifest.permission.ACCESS_COARSE_LOCATION] == true) begin()
+    else end("no_location")
+  }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+    setContent {
+      val vm = model.value
+      KeepScreenOnDisposableEffect()
+      if (vm == null) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF202624)), contentAlignment = Alignment.Center) {
+          Text(status.value, color = Color(0xFFF7F8F4), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+      } else {
+        val mapState = rememberNavigationMapState()
+        Box(Modifier.fillMaxSize()) {
+          DynamicallyOrientingNavigationView(
+            modifier = Modifier.fillMaxSize(),
+            baseStyle = BaseStyle.Uri(STYLE),
+            navigationMapState = mapState,
+            navigationCameraOptions = navigationCameraOptions().copy(navigationZoom = 16.5, navigationTilt = 50.0),
+            viewModel = vm,
+            config = VisualNavigationViewConfig(showMute = true, showZoom = false),
+            onTapExit = { end("exited") },
+          )
+          Text(
+            intent.getStringExtra("name").orEmpty(),
+            color = Color(0xFFA3E635),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+              .align(Alignment.BottomCenter)
+              .padding(bottom = 120.dp)
+              .background(Color(0xE6202624), RoundedCornerShape(12.dp))
+              .padding(horizontal = 14.dp, vertical = 8.dp),
+          )
+        }
+      }
+    }
+
+    val needed = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+    if (Build.VERSION.SDK_INT >= 33) needed += Manifest.permission.POST_NOTIFICATIONS
+    val hasLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+      ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    if (hasLocation) begin() else askLocation.launch(needed.toTypedArray())
+  }
+
+  private fun begin() {
+    val routingUrl = intent.getStringExtra("routingUrl").orEmpty()
+    val dest = GeographicCoordinate(intent.getDoubleExtra("lat", 0.0), intent.getDoubleExtra("lon", 0.0))
+    val simulate = intent.getBooleanExtra("simulate", false)
+    val loc = NavigationLocationProvider(
+      liveProviding = FusedNavigationLocationProvider(this),
+      simulatedProvider = SimulatedLocationProvider(warpFactor = 2u),
+    )
+    provider = loc
+    val newCore = FerrostarCore(
+      wellKnownRouteProvider = WellKnownRouteProvider.Valhalla(routingUrl, "auto"),
+      httpClient = OkHttpClient.Builder().callTimeout(Duration.ofSeconds(20)).build().toOkHttpClientProvider(),
+      locationProvider = loc,
+      navigationControllerConfig = NavigationControllerConfig(
+        WaypointAdvanceMode.WaypointWithinRange(40.0),
+        stepAdvanceDistanceEntryAndExit(30u, 5u, 32u),
+        stepAdvanceDistanceToEndOfStep(10u, 32u),
+        RouteDeviationTracking.StaticThreshold(15U, 50.0),
+        CourseFiltering.SNAP_TO_ROUTE,
+      ),
+      foregroundServiceManager = FerrostarForegroundServiceManager(applicationContext, DefaultForegroundNotificationBuilder(applicationContext)),
+    )
+    core = newCore
+    val speech = AndroidTtsObserver(applicationContext, statusObserver = this)
+    tts = speech
+    speech.start()
+    newCore.spokenInstructionObserver = speech
+
+    lifecycleScope.launch(Dispatchers.IO) {
+      try {
+        val here = withTimeoutOrNull(20_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() }
+        if (here == null) { withContext(Dispatchers.Main) { end("no_location") }; return@launch }
+        val routes = newCore.getRoutes(here.toUserLocation(), listOf(Waypoint(coordinate = dest, kind = WaypointKind.BREAK)))
+        withContext(Dispatchers.Main) {
+          val route = routes.firstOrNull()
+          if (route == null) { end("no_route"); return@withContext }
+          if (simulate) loc.enableSimulationOn(route)
+          val vm = DefaultNavigationViewModel(newCore, valhallaExtendedOSRMAnnotationPublisher())
+          newCore.startNavigation(route = route)
+          model.value = vm
+          lifecycleScope.launch {
+            newCore.state.collect { s -> if (s.tripState is TripState.Complete) end("arrived") }
+          }
+        }
+      } catch (e: Exception) {
+        Log.e(TAG, "Route failed", e)
+        withContext(Dispatchers.Main) { end("no_route") }
+      }
+    }
+  }
+
+  private fun end(result: String) {
+    if (finished) return
+    finished = true
+    try { core?.stopNavigation() } catch (e: Exception) { Log.w(TAG, "stopNavigation", e) }
+    tts?.shutdown()
+    setResult(if (result == "arrived") RESULT_OK else RESULT_CANCELED, Intent().putExtra("result", result))
+    finish()
+  }
+
+  override fun onDestroy() {
+    if (!finished) {
+      try { core?.stopNavigation() } catch (_: Exception) {}
+      tts?.shutdown()
+    }
+    super.onDestroy()
+  }
+
+  override fun onTtsInitialized(tts: TextToSpeech?, status: Int) {
+    if (status == TextToSpeech.SUCCESS) tts?.language = Locale.UK
+  }
+
+  override fun onTtsShutdownAndRelease() {}
+
+  override fun onTtsSpeakError(utteranceId: String, status: Int) {}
+
+  companion object {
+    private const val TAG = "PacklessNav"
+    private const val STYLE = "asset://packless-drive-style.json"
+  }
+}
