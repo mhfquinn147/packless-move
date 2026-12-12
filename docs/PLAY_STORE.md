@@ -1,0 +1,32 @@
+# Google Play preparation (draft, to be checked by the founder)
+
+## Listing
+
+- **App name:** PACKLESS Move
+- **Package:** com.packless.move (confirm it is free when creating the app in Play Console)
+- **Short description:** Log the journeys you already make, and the space you have free.
+- **Full description (draft):**
+
+  PACKLESS Move is for professional drivers working with PACKLESS. Log the journeys you're already making: mileage, battery or fuel, energy cost and the space you have free. Everything is clearly marked as measured or estimated. Your own sat nav still does the navigating: open any journey in Google Maps or Waze. In this early version your data stays on your phone. PACKLESS collections are shown as clearly labelled examples until the pilot begins.
+
+- **Screenshots needed:** at least 2 phone screenshots, for example Today, Journey, journey evidence and Collections (examples). Capture them from the test APK on a real phone.
+
+## Data safety worksheet: Phase 1 as built
+
+| Question | Phase 1 answer | Why |
+| --- | --- | --- |
+| Does the app collect or share user data? | No data leaves the device | Everything is stored on the phone in SQLite. There are no network calls to PACKLESS. |
+| Location | Not collected | No location permission is requested |
+| Photos | Not collected | No camera use in Phase 1 |
+| Data deletion | In-app: Profile, then "Delete everything on this phone" | Local data only |
+
+Opening Google Maps or Waze hands the destination to that app. Check how Play treats this before submitting. **Re-do this worksheet before any version that connects to the backend, uses location, or uploads photos.** Do not declare anything here that has not been checked.
+
+## Permissions
+
+Phase 1 requests no runtime permissions. Background location, microphone and overlay permissions are explicitly blocked in `app.json`.
+
+Later phases will need these, each with a justification written at the time:
+- camera, for QR codes and evidence photos
+- foreground location, during an active journey only
+- notifications
