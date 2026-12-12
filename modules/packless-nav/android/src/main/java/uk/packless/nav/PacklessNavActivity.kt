@@ -86,6 +86,8 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
   private var speaker: TextToSpeech? = null
   private var approach: PacklessApproach? = null
   private val approachState = mutableStateOf<PacklessApproach?>(null)
+  private val mapMode: MapMode by lazy { MapMode.from(intent.getStringExtra("mapMode")) }
+  private var destination: GeographicCoordinate? = null
 
   /** Our own lines (door countdown), queued after the turn instructions rather than over them. */
   private fun say(text: String) {
@@ -108,21 +110,26 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
           Text(status.value, color = Color(0xFFF7F8F4), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
       } else {
-        val mapState = rememberNavigationMapState()
+        val ahead = approachState.value?.ahead?.collectAsState()?.value
+        val near = ahead != null
+        val camera = PacklessMap.camera(mapMode, near)
+        val mapState = rememberNavigationMapState(navigationCameraOptions = camera)
+        val target = destination
         Box(Modifier.fillMaxSize()) {
           DynamicallyOrientingNavigationView(
             modifier = Modifier.fillMaxSize(),
-            baseStyle = BaseStyle.Uri(STYLE),
+            baseStyle = BaseStyle.Uri(PacklessMap.STYLE),
             navigationMapState = mapState,
-            navigationCameraOptions = navigationCameraOptions().copy(navigationZoom = 16.5, navigationTilt = 50.0),
+            navigationCameraOptions = camera,
             viewModel = vm,
             config = VisualNavigationViewConfig(showMute = true, showZoom = false),
             onTapExit = { end("exited") },
+            mapContent = { _ ->
+              if (PacklessMap.show3d(mapMode, near)) PacklessBuildings3d()
+              target?.let { PacklessStopMarker(it, tall = PacklessMap.show3d(mapMode, near)) }
+            },
           )
-          approachState.value?.let { a ->
-            val ahead by a.ahead.collectAsState()
-            ahead?.let { StopCard(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp, start = 16.dp, end = 16.dp)) }
-          }
+          ahead?.let { StopCard(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp, start = 16.dp, end = 16.dp)) }
           Text(
             intent.getStringExtra("name").orEmpty(),
             color = Color(0xFFA3E635),
@@ -148,6 +155,7 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
   private fun begin() {
     val routingUrl = intent.getStringExtra("routingUrl").orEmpty()
     val dest = GeographicCoordinate(intent.getDoubleExtra("lat", 0.0), intent.getDoubleExtra("lon", 0.0))
+    destination = dest
     val simulate = intent.getBooleanExtra("simulate", false)
     val loc = NavigationLocationProvider(
       liveProviding = FusedNavigationLocationProvider(this),

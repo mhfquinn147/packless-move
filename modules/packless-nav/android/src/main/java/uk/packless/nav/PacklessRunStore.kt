@@ -30,9 +30,11 @@ object PacklessRunStore {
 
   private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-  fun save(c: Context, stopsJson: String, routingUrl: String) {
-    prefs(c).edit().putString("run", stopsJson).putString("routingUrl", routingUrl).apply()
+  fun save(c: Context, stopsJson: String, routingUrl: String, mapMode: String) {
+    prefs(c).edit().putString("run", stopsJson).putString("routingUrl", routingUrl).putString("mapMode", mapMode).apply()
   }
+
+  fun mapMode(c: Context): MapMode = MapMode.from(prefs(c).getString("mapMode", "auto"))
 
   fun routingUrl(c: Context): String = prefs(c).getString("routingUrl", "").orEmpty()
 

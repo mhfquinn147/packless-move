@@ -26,6 +26,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -201,7 +202,8 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
   private var ended = false
   private val surfaceAreaTracker = SurfaceAreaTracker { surfaceGestureCallback = it }
   private val voice = CarVoice(carContext)
-  private var approach: PacklessApproach? = null
+  private var approach: PacklessApproach? by mutableStateOf(null)
+  private val mapMode = PacklessRunStore.mapMode(carContext)
   private val notifications = TurnByTurnNotificationManager(context = carContext, smallIconRes = R.drawable.ic_stat_packless)
 
   init {
@@ -298,20 +300,25 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
       return
     }
     val surfaceArea by screenSurfaceState(surfaceAreaTracker)
+    val near = approach?.ahead?.collectAsState()?.value != null
+    val mode = mapMode
     val padding = surfaceStableFractionalPadding(surfaceArea?.compositeArea)
     val trackingPadding = surfaceStableFractionalPadding(surfaceArea?.compositeArea, top = 0.5f)
-    val cameraOptions = navigationCameraOptions().copy(
-      browsingPadding = padding, navigationPadding = trackingPadding, navigationZoom = 16.5, navigationTilt = 55.0,
-    )
+    val cameraOptions = PacklessMap.camera(mode, near).copy(browsingPadding = padding, navigationPadding = trackingPadding)
     val mapState = rememberNavigationMapState(navigationCameraOptions = cameraOptions)
+    val target = GeographicCoordinate(stop.lat ?: 0.0, stop.lon ?: 0.0)
     CarAppNavigationView(
       modifier = Modifier.fillMaxSize(),
-      styleUrl = STYLE,
+      styleUrl = PacklessMap.STYLE,
       navigationMapState = mapState,
       navigationCameraOptions = cameraOptions,
       viewModel = vm,
       config = VisualNavigationViewConfig(showMute = false, showZoom = false, showRecenter = false),
       surfaceAreaTracker = surfaceAreaTracker,
+      mapContent = { _ ->
+        if (PacklessMap.show3d(mode, near)) PacklessBuildings3d()
+        PacklessStopMarker(target, tall = PacklessMap.show3d(mode, near))
+      },
     )
   }
 

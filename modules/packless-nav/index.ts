@@ -9,6 +9,8 @@ export interface NavRequest {
   address?: string;
   /** The door to use, when WhichDoor knows it. */
   door?: string;
+  /** 'auto' = flat while driving, 3D near the stop; 'flat'; or '3d' all the time. */
+  mapMode?: MapMode;
   routingUrl: string;
   /** "van" or "car". */
   vehicle: 'van' | 'car';
@@ -21,9 +23,11 @@ export type NavResult = 'arrived' | 'exited' | 'no_location' | 'no_route' | 'fai
 
 interface NativeNav {
   start(req: NavRequest): Promise<NavResult>;
-  syncRun(stopsJson: string, routingUrl: string): void;
+  syncRun(stopsJson: string, routingUrl: string, mapMode: string): void;
   takeCarResults(): string;
 }
+
+export type MapMode = 'auto' | 'flat' | '3d';
 
 /** A stop as the car screen shows it. */
 export interface CarStop {
@@ -56,8 +60,8 @@ export async function startNavigation(req: NavRequest): Promise<NavResult> {
 }
 
 /** Gives the Android Auto screen today's to-do stops, in run order. */
-export function syncCarRun(stops: CarStop[], routingUrl: string): void {
-  try { native?.syncRun(JSON.stringify(stops), routingUrl); } catch { /* no car module in this build */ }
+export function syncCarRun(stops: CarStop[], routingUrl: string, mapMode: MapMode): void {
+  try { native?.syncRun(JSON.stringify(stops), routingUrl, mapMode); } catch { /* no car module in this build */ }
 }
 
 /** Stops ticked off in the car since last asked (each is returned once). */

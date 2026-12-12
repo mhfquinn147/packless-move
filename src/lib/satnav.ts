@@ -1,7 +1,20 @@
 // Our own sat nav when it's available; Google Maps or Waze otherwise.
-import { navAvailable, startNavigation, type NavResult } from '../../modules/packless-nav';
+import { navAvailable, startNavigation, type MapMode, type NavResult } from '../../modules/packless-nav';
 import type { Journey, Vehicle } from '@/domain/types';
+import { repo } from '@/data/store';
 import { openInGoogleMaps } from './navigation';
+
+export const MAP_MODE_LABEL: Record<MapMode, string> = { auto: '3D near the stop', flat: 'Always flat', '3d': 'Always 3D' };
+
+/** How the sat nav map looks (Profile setting). Default: flat while driving, 3D near the stop. */
+export async function getMapMode(): Promise<MapMode> {
+  const v = await repo.getSetting('mapMode').catch(() => null);
+  return v === 'flat' || v === '3d' ? v : 'auto';
+}
+
+export async function setMapMode(m: MapMode): Promise<void> {
+  await repo.setSetting('mapMode', m);
+}
 
 const ROUTING_URL = process.env.EXPO_PUBLIC_ROUTING_URL ?? '';
 
@@ -32,6 +45,7 @@ export async function navigateTo(d: Destination, v: Vehicle | null): Promise<Nav
       name: d.name,
       address: d.address ?? '',
       door: d.door ?? '',
+      mapMode: await getMapMode(),
       routingUrl: ROUTING_URL,
       vehicle: v?.vehicleClass === 'car' ? 'car' : 'van',
     });

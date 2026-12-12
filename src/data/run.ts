@@ -1,7 +1,7 @@
 // Today's run on the phone.
 import { syncCarRun, takeCarResults } from '../../modules/packless-nav';
 import { dayKey, displayOrder } from '@/domain/run';
-import { routingUrl } from '@/lib/satnav';
+import { getMapMode, routingUrl } from '@/lib/satnav';
 import type { Stop, StopKind } from '@/domain/types';
 import { newId } from '@/lib/ids';
 import { repo } from './store';
@@ -37,6 +37,7 @@ export async function todaysStops(): Promise<Stop[]> {
       .filter(s => s.status === 'todo')
       .map(s => ({ id: s.id, kind: s.kind, name: s.name, address: s.address, lat: s.lat, lon: s.lon, parcels: s.parcels, door: s.door })),
     routingUrl(),
+    await getMapMode(),
   );
   return stops;
 }

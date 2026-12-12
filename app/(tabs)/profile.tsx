@@ -3,17 +3,21 @@ import { Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { Vehicle } from '@/domain/types';
 import { ensureStarterVehicle, repo } from '@/data/store';
+import { getMapMode, MAP_MODE_LABEL, setMapMode } from '@/lib/satnav';
 import { signOut } from '@/lib/session';
-import { Body, Button, Heading, Panel, Screen, Title } from '@/ui/components';
+import type { MapMode } from '../../modules/packless-nav';
+import { Body, Button, Choice, Heading, Panel, Screen, Title } from '@/ui/components';
 
 export default function Profile() {
   const router = useRouter();
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
+  const [mapMode, setMode] = useState<MapMode>('auto');
 
   useFocusEffect(useCallback(() => {
     (async () => {
       const [vs, id] = await Promise.all([repo.listVehicles(), repo.activeVehicleId()]);
       setVehicle(vs.find(v => v.id === id) ?? vs[0] ?? null);
+      setMode(await getMapMode());
     })().catch(() => undefined);
   }, []));
 
@@ -49,6 +53,17 @@ export default function Profile() {
           </>
         ) : <Body>No vehicle yet.</Body>}
         <Button label="Edit vehicle" kind="secondary" onPress={() => router.push('/vehicle')} />
+      </Panel>
+
+      <Panel>
+        <Heading>Sat nav map</Heading>
+        <Choice
+          label="3D buildings"
+          options={(['auto', 'flat', '3d'] as const).map(m => ({ value: m, label: MAP_MODE_LABEL[m] }))}
+          value={mapMode}
+          onChange={m => { setMode(m); void setMapMode(m); }}
+        />
+        <Body quiet>3D near the stop keeps the map flat and clear while you drive, then shows the buildings in the last 200 m to help you pick out the door. Used on the phone and in the car.</Body>
       </Panel>
 
       <Panel>

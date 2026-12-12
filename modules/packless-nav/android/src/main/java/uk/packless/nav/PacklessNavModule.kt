@@ -14,6 +14,7 @@ class NavRequest : Record {
   @Field val name: String = ""
   @Field val address: String = ""
   @Field val door: String = ""
+  @Field val mapMode: String = "auto"
   @Field val routingUrl: String = ""
   @Field val vehicle: String = "van"
   @Field val simulate: Boolean = false
@@ -39,6 +40,7 @@ class PacklessNavModule : Module() {
         .putExtra("name", req.name)
         .putExtra("address", req.address)
         .putExtra("door", req.door)
+        .putExtra("mapMode", req.mapMode)
         .putExtra("routingUrl", req.routingUrl)
         .putExtra("vehicle", req.vehicle)
         .putExtra("simulate", req.simulate)
@@ -46,8 +48,8 @@ class PacklessNavModule : Module() {
     }
 
     // Hands today's to-do stops (JSON array, in run order) to the Android Auto screen.
-    Function("syncRun") { stopsJson: String, routingUrl: String ->
-      appContext.reactContext?.let { PacklessRunStore.save(it, stopsJson, routingUrl) }
+    Function("syncRun") { stopsJson: String, routingUrl: String, mapMode: String ->
+      appContext.reactContext?.let { PacklessRunStore.save(it, stopsJson, routingUrl, mapMode) }
     }
 
     // Stops ticked off in the car since last asked: JSON array of {id, status, at}.
