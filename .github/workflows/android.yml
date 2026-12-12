@@ -54,6 +54,12 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx expo install --fix
+      - name: Show native module versions
+        continue-on-error: true
+        run: |
+          npm ls expo expo-modules-autolinking expo-modules-core expo-sqlite expo-router --depth=0 || true
+          npx expo-modules-autolinking resolve --platform android --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);j.modules.forEach((m,i)=>console.log(i,m.packageName,m.packageVersion,JSON.stringify((m.projects||[]).map(p=>p.publication||null))))})" || true
+          npx expo-doctor || true
       - name: Generate the Android project
         run: |
           sed -i "s/\"versionCode\": 1/\"versionCode\": ${{ github.run_number }}/" app.json
