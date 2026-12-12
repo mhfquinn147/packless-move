@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android Auto: a navigation app on the car screen. -->
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
 
     <application>
         <activity
@@ -16,5 +19,14 @@
             android:name="com.stadiamaps.ferrostar.core.service.FerrostarForegroundService"
             android:exported="false"
             android:foregroundServiceType="location" />
+        <!-- Android Auto: today's run and our own sat nav on the car screen. -->
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="2" />
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <service android:name="uk.packless.nav.PacklessCarAppService" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

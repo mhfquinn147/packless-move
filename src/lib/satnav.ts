@@ -5,6 +5,11 @@ import { openInGoogleMaps } from './navigation';
 
 const ROUTING_URL = process.env.EXPO_PUBLIC_ROUTING_URL ?? '';
 
+/** Our routing server (empty in builds without it). */
+export function routingUrl(): string {
+  return ROUTING_URL;
+}
+
 export function ownSatNavReady(): boolean {
   return navAvailable() && ROUTING_URL !== '';
 }

@@ -17,6 +17,26 @@ export type NavResult = 'arrived' | 'exited' | 'no_location' | 'no_route' | 'fai
 
 interface NativeNav {
   start(req: NavRequest): Promise<NavResult>;
+  syncRun(stopsJson: string, routingUrl: string): void;
+  takeCarResults(): string;
+}
+
+/** A stop as the car screen shows it. */
+export interface CarStop {
+  id: string;
+  kind: 'drop' | 'collection' | 'packless';
+  name: string;
+  address: string;
+  lat: number | null;
+  lon: number | null;
+  parcels: number;
+}
+
+/** What the driver ticked off on the car screen. */
+export interface CarResult {
+  id: string;
+  status: 'done' | 'failed';
+  at: number;
 }
 
 const native = requireOptionalNativeModule<NativeNav>('PacklessNav');
@@ -28,4 +48,22 @@ export function navAvailable(): boolean {
 export async function startNavigation(req: NavRequest): Promise<NavResult> {
   if (!native) return 'failed';
   return native.start(req);
+}
+
+/** Gives the Android Auto screen today's to-do stops, in run order. */
+export function syncCarRun(stops: CarStop[], routingUrl: string): void {
+  try { native?.syncRun(JSON.stringify(stops), routingUrl); } catch { /* no car module in this build */ }
+}
+
+/** Stops ticked off in the car since last asked (each is returned once). */
+export function takeCarResults(): CarResult[] {
+  if (!native) return [];
+  try {
+    const parsed: unknown = JSON.parse(native.takeCarResults());
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (r): r is CarResult => typeof r === 'object' && r !== null && typeof (r as CarResult).id === 'string' &&
+        ((r as CarResult).status === 'done' || (r as CarResult).status === 'failed'),
+    );
+  } catch { return []; }
 }

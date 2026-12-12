@@ -25,6 +25,12 @@ dependencies {
   implementation "com.stadiamaps.ferrostar:ui-compose:$ferrostarVersion"
   implementation "com.stadiamaps.ferrostar:ui-maplibre:$ferrostarVersion"
   implementation "com.stadiamaps.ferrostar:google-play-services:$ferrostarVersion"
+  // Android Auto (same libraries as WhichDoor's car screen).
+  implementation "com.stadiamaps.ferrostar:car-app:$ferrostarVersion"
+  implementation "com.stadiamaps.ferrostar:ui-maplibre-car-app:$ferrostarVersion"
+  implementation "androidx.car.app:app:1.7.0"
+  implementation "androidx.car.app:app-projected:1.7.0"
+  implementation "io.github.rallista:car-app-compose:0.0.2"
   implementation platform('com.squareup.okhttp3:okhttp-bom:5.3.2')
   implementation 'com.squareup.okhttp3:okhttp'
   implementation platform('androidx.compose:compose-bom:2026.02.01')

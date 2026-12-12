@@ -1,0 +1,73 @@
+package uk.packless.nav
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** One stop of today's run, as the car screen sees it. */
+data class CarStop(
+  val id: String,
+  val kind: String, // drop | collection | packless
+  val name: String,
+  val address: String,
+  val lat: Double?,
+  val lon: Double?,
+  val parcels: Int,
+) {
+  val kindLabel: String get() = when (kind) { "drop" -> "Drop"; "collection" -> "Collection"; else -> "PACKLESS" }
+  val doneLabel: String get() = if (kind == "drop") "Delivered" else "Collected"
+  val parcelWords: String get() = if (parcels == 1) "1 parcel" else "$parcels parcels"
+}
+
+/**
+ * The phone app hands today's stops to the car screen here (the phone's own database stays the
+ * record). What the driver ticks off in the car waits here until the phone app next opens and
+ * takes it. Only today's to-do stops are kept; nothing leaves the phone.
+ */
+object PacklessRunStore {
+  private const val PREFS = "packless_run"
+
+  private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  fun save(c: Context, stopsJson: String, routingUrl: String) {
+    prefs(c).edit().putString("run", stopsJson).putString("routingUrl", routingUrl).apply()
+  }
+
+  fun routingUrl(c: Context): String = prefs(c).getString("routingUrl", "").orEmpty()
+
+  private fun results(c: Context): JSONArray = try { JSONArray(prefs(c).getString("results", "[]")) } catch (e: Exception) { JSONArray() }
+
+  /** Today's stops still to do, in run order, minus any already ticked off in the car. */
+  fun stops(c: Context): List<CarStop> {
+    val doneInCar = results(c).let { r -> (0 until r.length()).map { r.getJSONObject(it).optString("id") }.toSet() }
+    val arr = try { JSONArray(prefs(c).getString("run", "[]")) } catch (e: Exception) { JSONArray() }
+    return (0 until arr.length()).mapNotNull { i ->
+      val o = arr.optJSONObject(i) ?: return@mapNotNull null
+      val id = o.optString("id")
+      if (id.isBlank() || id in doneInCar) return@mapNotNull null
+      CarStop(
+        id = id,
+        kind = o.optString("kind", "drop"),
+        name = o.optString("name"),
+        address = o.optString("address"),
+        lat = if (o.isNull("lat")) null else o.optDouble("lat"),
+        lon = if (o.isNull("lon")) null else o.optDouble("lon"),
+        parcels = o.optInt("parcels", 0),
+      )
+    }
+  }
+
+  /** The car marks a stop done ("done") or not possible ("failed"). */
+  fun record(c: Context, id: String, status: String) {
+    val r = results(c)
+    r.put(JSONObject().put("id", id).put("status", status).put("at", System.currentTimeMillis()))
+    prefs(c).edit().putString("results", r.toString()).apply()
+  }
+
+  /** Hands the car's ticks to the phone app and clears them. */
+  fun take(c: Context): String {
+    val r = prefs(c).getString("results", "[]") ?: "[]"
+    prefs(c).edit().putString("results", "[]").apply()
+    return r
+  }
+}

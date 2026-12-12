@@ -1,0 +1,324 @@
+package uk.packless.nav
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.speech.tts.TextToSpeech
+import android.util.Log
+import androidx.car.app.CarAppService
+import androidx.car.app.CarContext
+import androidx.car.app.CarToast
+import androidx.car.app.Screen
+import androidx.car.app.Session
+import androidx.car.app.SessionInfo
+import androidx.car.app.model.Action
+import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.ItemList
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.MessageTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.model.Template
+import androidx.car.app.navigation.NavigationManager
+import androidx.car.app.navigation.model.MessageInfo
+import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.car.app.validation.HostValidator
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import com.rallista.car.app.compose.ComposableScreen
+import com.stadiamaps.ferrostar.car.app.navigation.TurnByTurnNotificationManager
+import com.stadiamaps.ferrostar.car.app.template.models.FerrostarRoutingInfo
+import com.stadiamaps.ferrostar.car.app.template.models.toCarTravelEstimate
+import com.stadiamaps.ferrostar.composeui.config.VisualNavigationViewConfig
+import com.stadiamaps.ferrostar.composeui.notification.DefaultForegroundNotificationBuilder
+import com.stadiamaps.ferrostar.core.AndroidTtsObserver
+import com.stadiamaps.ferrostar.core.DefaultNavigationViewModel
+import com.stadiamaps.ferrostar.core.FerrostarCore
+import com.stadiamaps.ferrostar.core.NavigationUiState
+import com.stadiamaps.ferrostar.core.annotation.valhalla.valhallaExtendedOSRMAnnotationPublisher
+import com.stadiamaps.ferrostar.core.extensions.progress
+import com.stadiamaps.ferrostar.core.http.OkHttpClientProvider.Companion.toOkHttpClientProvider
+import com.stadiamaps.ferrostar.core.location.NavigationLocationProvider
+import com.stadiamaps.ferrostar.core.location.SimulatedLocationProvider
+import com.stadiamaps.ferrostar.core.location.toUserLocation
+import com.stadiamaps.ferrostar.core.service.FerrostarForegroundServiceManager
+import com.stadiamaps.ferrostar.googleplayservices.FusedNavigationLocationProvider
+import com.stadiamaps.ferrostar.maplibreui.runtime.navigationCameraOptions
+import com.stadiamaps.ferrostar.maplibreui.runtime.rememberNavigationMapState
+import com.stadiamaps.ferrostar.ui.maplibre.car.app.CarAppNavigationView
+import com.stadiamaps.ferrostar.ui.maplibre.car.app.runtime.SurfaceAreaTracker
+import com.stadiamaps.ferrostar.ui.maplibre.car.app.runtime.screenSurfaceState
+import com.stadiamaps.ferrostar.ui.maplibre.car.app.runtime.surfaceStableFractionalPadding
+import java.time.Duration
+import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import uniffi.ferrostar.CourseFiltering
+import uniffi.ferrostar.DrivingSide
+import uniffi.ferrostar.GeographicCoordinate
+import uniffi.ferrostar.NavigationControllerConfig
+import uniffi.ferrostar.RouteDeviationTracking
+import uniffi.ferrostar.TripState
+import uniffi.ferrostar.Waypoint
+import uniffi.ferrostar.WaypointAdvanceMode
+import uniffi.ferrostar.WaypointKind
+import uniffi.ferrostar.stepAdvanceDistanceEntryAndExit
+import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
+
+/**
+ * Android Auto: today's run on the car screen. The driver picks the next stop, PACKLESS Move
+ * drives there with our own sat nav, and on arrival it's ticked off with one tap. Stops are only
+ * ever added on the phone, when parked.
+ */
+class PacklessCarAppService : CarAppService() {
+  // Android Auto only shows apps from Google Play unless its developer setting "Unknown sources"
+  // is on, so allowing all hosts is safe (same as WhichDoor).
+  override fun createHostValidator(): HostValidator = HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
+
+  override fun onCreateSession(sessionInfo: SessionInfo): Session = object : Session() {
+    override fun onCreateScreen(intent: Intent): Screen {
+      val need = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        .filter { ContextCompat.checkSelfPermission(carContext, it) != PackageManager.PERMISSION_GRANTED }
+      if (need.size == 2) try { carContext.requestPermissions(need) { _, _ -> } } catch (e: Exception) { Log.w(TAG, "permissions", e) }
+      return RunScreen(carContext)
+    }
+  }
+
+  companion object { const val TAG = "PacklessCar" }
+}
+
+/** Speaks short lines on the car's speakers. */
+class CarVoice(carContext: CarContext) : TextToSpeech.OnInitListener {
+  private val tts = TextToSpeech(carContext.applicationContext, this)
+  private var ready = false
+  private var waiting: String? = null
+  override fun onInit(status: Int) {
+    if (status == TextToSpeech.SUCCESS) { tts.language = Locale.UK; ready = true; waiting?.let { say(it) }; waiting = null }
+  }
+  fun say(text: String) { if (ready) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "packless-car") else waiting = text }
+  fun shutdown() = tts.shutdown()
+}
+
+/** The run: stops still to do, next one first. */
+class RunScreen(carContext: CarContext) : Screen(carContext) {
+  private val voice = CarVoice(carContext)
+  private var lastSpokenNext: String? = null
+
+  init {
+    lifecycle.addObserver(object : DefaultLifecycleObserver {
+      // Back on top (after a drive): refresh the list and say what's next.
+      override fun onStart(owner: LifecycleOwner) { invalidate() }
+      override fun onDestroy(owner: LifecycleOwner) { voice.shutdown() }
+    })
+  }
+
+  override fun onGetTemplate(): Template {
+    val stops = PacklessRunStore.stops(carContext)
+    val next = stops.firstOrNull()
+    if (next != null && next.id != lastSpokenNext) {
+      lastSpokenNext = next.id
+      voice.say("Next: ${next.kindLabel.lowercase(Locale.UK)} at ${next.name}, ${next.parcelWords}. ${stops.size} to go.")
+    }
+    val list = ItemList.Builder()
+    if (stops.isEmpty()) list.setNoItemsMessage("No stops left. Add stops on your phone when you're parked.")
+    stops.take(6).forEachIndexed { i, s ->
+      list.addItem(
+        Row.Builder()
+          .setTitle(if (i == 0) "Next · ${s.name}" else s.name)
+          .addText("${s.kindLabel} · ${s.parcelWords}" + if (s.address.isNotBlank() && s.address != s.name) " · ${s.address}" else "")
+          .setOnClickListener { drive(s) }
+          .build(),
+      )
+    }
+    return ListTemplate.Builder()
+      .setTitle(if (stops.isEmpty()) "Today's run" else "Today's run · ${stops.size} to go")
+      .setHeaderAction(Action.APP_ICON)
+      .setSingleList(list.build())
+      .setActionStrip(ActionStrip.Builder().addAction(Action.Builder().setTitle("Refresh").setOnClickListener { invalidate() }.build()).build())
+      .build()
+  }
+
+  private fun drive(s: CarStop) {
+    if (s.lat == null || s.lon == null) {
+      CarToast.makeText(carContext, "No map point for ${s.name}. Use Find it on your phone when parked.", CarToast.LENGTH_LONG).show()
+      return
+    }
+    if (PacklessRunStore.routingUrl(carContext).isBlank()) {
+      CarToast.makeText(carContext, "Sat nav isn't set up in this build yet", CarToast.LENGTH_LONG).show()
+      return
+    }
+    screenManager.push(DriveScreen(carContext, s))
+  }
+}
+
+/** Arrived (or ended early): one tap to tick it off. */
+class ArrivedScreen(carContext: CarContext, private val stop: CarStop) : Screen(carContext) {
+  override fun onGetTemplate(): Template =
+    MessageTemplate.Builder("${stop.name}\n${stop.kindLabel} · ${stop.parcelWords}")
+      .setTitle("Arrived")
+      .setHeaderAction(Action.BACK)
+      .addAction(Action.Builder().setTitle(stop.doneLabel).setOnClickListener { finish("done") }.build())
+      .addAction(Action.Builder().setTitle("Couldn't do it").setOnClickListener { finish("failed") }.build())
+      .build()
+
+  private fun finish(status: String) {
+    PacklessRunStore.record(carContext, stop.id, status)
+    screenManager.popToRoot()
+  }
+}
+
+/** Our own sat nav on the car screen, to one stop. */
+class DriveScreen(carContext: CarContext, private val stop: CarStop) : ComposableScreen(carContext) {
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+  private var model: DefaultNavigationViewModel? by mutableStateOf(null)
+  private var uiState: NavigationUiState? = null
+  private var message = "Finding the route to ${stop.name}…"
+  private var core: FerrostarCore? = null
+  private var tts: AndroidTtsObserver? = null
+  private var bridge: PacklessNavManagerBridge? = null
+  private var ended = false
+  private val surfaceAreaTracker = SurfaceAreaTracker { surfaceGestureCallback = it }
+  private val notifications = TurnByTurnNotificationManager(context = carContext, smallIconRes = R.drawable.ic_stat_packless)
+
+  init {
+    lifecycle.addObserver(object : DefaultLifecycleObserver {
+      override fun onDestroy(owner: LifecycleOwner) { stopTrip(); scope.cancel() }
+    })
+    begin()
+  }
+
+  private fun begin() {
+    val app = carContext.applicationContext
+    val loc = NavigationLocationProvider(liveProviding = FusedNavigationLocationProvider(app), simulatedProvider = SimulatedLocationProvider(warpFactor = 2u))
+    val newCore = FerrostarCore(
+      wellKnownRouteProvider = uniffi.ferrostar.WellKnownRouteProvider.Valhalla(PacklessRunStore.routingUrl(app), "auto"),
+      httpClient = OkHttpClient.Builder().callTimeout(Duration.ofSeconds(20)).build().toOkHttpClientProvider(),
+      locationProvider = loc,
+      navigationControllerConfig = NavigationControllerConfig(
+        WaypointAdvanceMode.WaypointWithinRange(40.0),
+        stepAdvanceDistanceEntryAndExit(30u, 5u, 32u),
+        stepAdvanceDistanceToEndOfStep(10u, 32u),
+        RouteDeviationTracking.StaticThreshold(15U, 50.0),
+        CourseFiltering.SNAP_TO_ROUTE,
+      ),
+      foregroundServiceManager = FerrostarForegroundServiceManager(app, DefaultForegroundNotificationBuilder(app)),
+    )
+    core = newCore
+    val speech = AndroidTtsObserver(app)
+    tts = speech
+    speech.start()
+    newCore.spokenInstructionObserver = speech
+
+    scope.launch {
+      try {
+        val here = withContext(Dispatchers.IO) { withTimeoutOrNull(20_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() } }
+        if (here == null) { fail("Can't find where you are. Check location is on for PACKLESS Move."); return@launch }
+        val dest = GeographicCoordinate(stop.lat ?: 0.0, stop.lon ?: 0.0)
+        val routes = withContext(Dispatchers.IO) { newCore.getRoutes(here.toUserLocation(), listOf(Waypoint(coordinate = dest, kind = WaypointKind.BREAK))) }
+        val route = routes.firstOrNull() ?: run { fail("No route found to ${stop.name}."); return@launch }
+        val vm = DefaultNavigationViewModel(newCore, valhallaExtendedOSRMAnnotationPublisher())
+        newCore.startNavigation(route = route)
+        model = vm
+        bridge = PacklessNavManagerBridge(
+          navigationManager = carContext.getCarService(NavigationManager::class.java),
+          context = carContext,
+          notificationManager = notifications,
+          viewModel = vm,
+          onStopNavigation = { scope.launch { screenManager.pop() } },
+          isCarForeground = { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
+        ).also { it.start(scope) }
+        launch {
+          vm.navigationUiState.collect { s ->
+            uiState = s
+            invalidate()
+            if (s.tripState is TripState.Complete) arrived()
+          }
+        }
+      } catch (e: Exception) {
+        Log.e(PacklessCarAppService.TAG, "Route failed", e)
+        fail("Couldn't get a route right now.")
+      }
+    }
+  }
+
+  private fun fail(text: String) {
+    message = text
+    invalidate()
+  }
+
+  private fun arrived() {
+    if (ended) return
+    stopTrip()
+    screenManager.push(ArrivedScreen(carContext, stop))
+  }
+
+  private fun stopTrip() {
+    if (ended) return
+    ended = true
+    bridge?.stop()
+    try { core?.stopNavigation() } catch (e: Exception) { Log.w(PacklessCarAppService.TAG, "stopNavigation", e) }
+    tts?.shutdown()
+  }
+
+  @Composable
+  override fun content() {
+    val vm = model
+    if (vm == null) {
+      Box(Modifier.fillMaxSize().background(Color(0xFF202624)))
+      return
+    }
+    val surfaceArea by screenSurfaceState(surfaceAreaTracker)
+    val padding = surfaceStableFractionalPadding(surfaceArea?.compositeArea)
+    val trackingPadding = surfaceStableFractionalPadding(surfaceArea?.compositeArea, top = 0.5f)
+    val cameraOptions = navigationCameraOptions().copy(
+      browsingPadding = padding, navigationPadding = trackingPadding, navigationZoom = 16.5, navigationTilt = 55.0,
+    )
+    val mapState = rememberNavigationMapState(navigationCameraOptions = cameraOptions)
+    CarAppNavigationView(
+      modifier = Modifier.fillMaxSize(),
+      styleUrl = STYLE,
+      navigationMapState = mapState,
+      navigationCameraOptions = cameraOptions,
+      viewModel = vm,
+      config = VisualNavigationViewConfig(showMute = false, showZoom = false, showRecenter = false),
+      surfaceAreaTracker = surfaceAreaTracker,
+    )
+  }
+
+  override fun onGetTemplate(): Template {
+    val strip = ActionStrip.Builder()
+      .addAction(Action.Builder().setTitle(stop.doneLabel).setOnClickListener { arrived() }.build())
+      .addAction(Action.Builder().setTitle("Stop").setOnClickListener { stopTrip(); screenManager.pop() }.build())
+      .build()
+    val state = uiState
+    val builder = NavigationTemplate.Builder().setActionStrip(strip)
+    val trip = state?.tripState
+    if (state != null && state.isNavigating() && trip != null) {
+      try { FerrostarRoutingInfo.Builder(carContext).setTripState(trip).setBackupDrivingSide(DrivingSide.LEFT).build()?.let { builder.setNavigationInfo(it) } }
+      catch (e: Exception) { Log.w(PacklessCarAppService.TAG, "Turn card skipped", e) }
+      trip.progress()?.let { builder.setDestinationTravelEstimate(it.toCarTravelEstimate()) }
+    } else {
+      builder.setNavigationInfo(MessageInfo.Builder(message).build())
+    }
+    return builder.build()
+  }
+
+  private companion object { const val STYLE = "asset://packless-drive-style.json" }
+}

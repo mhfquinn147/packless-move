@@ -41,6 +41,16 @@ class PacklessNavModule : Module() {
       activity.startActivityForResult(intent, REQUEST)
     }
 
+    // Hands today's to-do stops (JSON array, in run order) to the Android Auto screen.
+    Function("syncRun") { stopsJson: String, routingUrl: String ->
+      appContext.reactContext?.let { PacklessRunStore.save(it, stopsJson, routingUrl) }
+    }
+
+    // Stops ticked off in the car since last asked: JSON array of {id, status, at}.
+    Function("takeCarResults") {
+      appContext.reactContext?.let { PacklessRunStore.take(it) } ?: "[]"
+    }
+
     OnActivityResult { _, payload ->
       if (payload.requestCode != REQUEST) return@OnActivityResult
       val result = payload.data?.getStringExtra("result")

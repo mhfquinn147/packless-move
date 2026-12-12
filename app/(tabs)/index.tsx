@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, AppState, Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CAPACITY_LABEL, parseNumber } from '@/domain/calc';
 import { displayOrder, duration, KIND_LABEL, nextStop, runStats } from '@/domain/run';
@@ -42,6 +42,11 @@ export default function Run() {
     })().catch(() => undefined);
   }, []);
   useFocusEffect(load);
+  // Coming back to the phone after the car screen: pick up stops ticked off in the car.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', st => { if (st === 'active') load(); });
+    return () => sub.remove();
+  }, [load]);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(id); }, []);
 
   const stats = runStats(stops);
