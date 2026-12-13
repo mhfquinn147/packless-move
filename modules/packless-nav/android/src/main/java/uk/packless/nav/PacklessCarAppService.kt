@@ -9,6 +9,7 @@ import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
+import androidx.car.app.ScreenManager
 import androidx.car.app.Session
 import androidx.car.app.SessionInfo
 import androidx.car.app.model.Action
@@ -101,7 +102,20 @@ class PacklessCarAppService : CarAppService() {
       val need = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         .filter { ContextCompat.checkSelfPermission(carContext, it) != PackageManager.PERMISSION_GRANTED }
       if (need.size == 2) try { carContext.requestPermissions(need) { _, _ -> } } catch (e: Exception) { Log.w(TAG, "permissions", e) }
+      // "Hey Google, navigate to …" can start us: the run underneath, the request on top.
+      val ask = PacklessAsk.fromIntent(intent)
+      if (ask != null) {
+        carContext.getCarService(ScreenManager::class.java).push(RunScreen(carContext))
+        return AskScreen(carContext, ask.first, ask.second)
+      }
       return RunScreen(carContext)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+      val ask = PacklessAsk.fromIntent(intent) ?: return
+      val screens = carContext.getCarService(ScreenManager::class.java)
+      screens.popToRoot()
+      screens.push(AskScreen(carContext, ask.first, ask.second))
     }
   }
 
@@ -110,6 +124,12 @@ class PacklessCarAppService : CarAppService() {
 
 /** Speaks short lines on the car's speakers. */
 class CarVoice(carContext: CarContext) : TextToSpeech.OnInitListener {
+  companion object {
+    private var one: CarVoice? = null
+    /** One voice that lives as long as the app, for lines said just before a screen changes. */
+    fun shared(c: CarContext): CarVoice = one ?: CarVoice(c).also { one = it }
+  }
+
   private val tts = TextToSpeech(carContext.applicationContext, this)
   private var ready = false
   private var waiting: String? = null
@@ -182,7 +202,7 @@ class RunScreen(carContext: CarContext) : Screen(carContext) {
 /** Arrived (or ended early): one tap to tick it off. */
 class ArrivedScreen(carContext: CarContext, private val stop: CarStop) : Screen(carContext) {
   override fun onGetTemplate(): Template =
-    if (stop.isDropOff) MessageTemplate.Builder("${stop.name}\nPackaging drop-off")
+    if (stop.isDropOff) MessageTemplate.Builder("${stop.name}\n${stop.kindLabel}")
       .setTitle("Arrived")
       .setHeaderAction(Action.BACK)
       .addAction(Action.Builder().setTitle("Done").setOnClickListener { screenManager.popToRoot() }.build())
