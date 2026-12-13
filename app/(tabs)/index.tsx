@@ -218,6 +218,21 @@ export default function Run() {
         </Pressable>
       )}
 
+      <Pressable
+        onPress={() => router.push('/recycling')}
+        accessibilityRole="button"
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 18, borderWidth: 2, borderColor: t.line, opacity: pressed ? 0.8 : 1 })}
+      >
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: fixed.packless, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="leaf" size={22} color={fixed.heroBg} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: t.text, fontSize: 18, fontWeight: '800' }}>Drop off packaging</Text>
+          <Text style={{ color: t.quiet, fontSize: 14 }}>Recycling points near you</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={22} color={t.quiet} />
+      </Pressable>
+
       {todo.length > 0 && (
         <Pressable
           onPress={() => router.push('/collections')}

@@ -37,6 +37,14 @@
       "expo-router",
       "expo-secure-store",
       "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "PACKLESS Move uses your location to find recycling points near you and to drive you to your stops.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
       "./plugins/withPacklessNav"
     ],
     "experiments": {

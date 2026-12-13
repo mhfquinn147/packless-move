@@ -1,0 +1,154 @@
+package uk.packless.nav
+
+import android.util.Log
+import androidx.car.app.CarContext
+import androidx.car.app.CarToast
+import androidx.car.app.Screen
+import androidx.car.app.model.Action
+import androidx.car.app.model.ItemList
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.model.Template
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import com.stadiamaps.ferrostar.core.location.NavigationLocationProvider
+import com.stadiamaps.ferrostar.core.location.SimulatedLocationProvider
+import com.stadiamaps.ferrostar.core.location.toUserLocation
+import com.stadiamaps.ferrostar.googleplayservices.FusedNavigationLocationProvider
+import java.net.URLEncoder
+import java.time.Duration
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+
+/** A packaging drop-off point (OpenStreetMap recycling point). */
+data class DropOff(val name: String, val lat: Double, val lon: Double, val takes: List<String>, val miles: Double)
+
+/**
+ * Packaging drop-off points near the van, from OpenStreetMap via the public Overpass API (free).
+ * Only a rounded position and a radius are sent. Same rules as the phone screen.
+ */
+object PacklessRecycling {
+  private val mirrors = listOf("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
+  private val http by lazy { OkHttpClient.Builder().callTimeout(Duration.ofSeconds(15)).build() }
+
+  private fun takes(t: JSONObject): List<String> {
+    fun yes(vararg k: String) = k.any { t.optString("recycling:$it") == "yes" }
+    return buildList {
+      if (t.optString("recycling_type") == "centre") add("Recycling centre")
+      if (yes("plastic_bags", "plastic_packaging", "plastic_film", "plastic")) add("Bags and soft plastics")
+      if (yes("cardboard", "paper", "paper_packaging", "cartons")) add("Cardboard")
+      if (yes("glass", "glass_bottles")) add("Glass")
+      if (yes("cans", "aluminium")) add("Cans")
+      if (yes("clothes", "shoes")) add("Clothes")
+    }
+  }
+
+  private fun miles(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
+    val k = cos(Math.toRadians(aLat)) * 69.17
+    return Math.round(hypot((bLon - aLon) * k, (bLat - aLat) * 69.05) * 10) / 10.0
+  }
+
+  /** Blocking: call off the main thread. */
+  fun find(lat: Double, lon: Double, radiusM: Int = 8000): List<DropOff> {
+    val la = String.format(Locale.UK, "%.3f", lat)
+    val lo = String.format(Locale.UK, "%.3f", lon)
+    val q = "[out:json][timeout:15];(node[\"amenity\"=\"recycling\"](around:$radiusM,$la,$lo);way[\"amenity\"=\"recycling\"](around:$radiusM,$la,$lo););out center 80;"
+    for (m in mirrors) {
+      try {
+        val req = Request.Builder().url("$m?data=" + URLEncoder.encode(q, "UTF-8")).header("User-Agent", "PACKLESS-Move").build()
+        http.newCall(req).execute().use { res ->
+          if (!res.isSuccessful) return@use
+          val els = JSONObject(res.body?.string() ?: return@use).optJSONArray("elements") ?: return@use
+          val out = (0 until els.length()).mapNotNull { i ->
+            val e = els.optJSONObject(i) ?: return@mapNotNull null
+            val t = e.optJSONObject("tags") ?: JSONObject()
+            val c = e.optJSONObject("center")
+            val pLat = if (e.has("lat")) e.optDouble("lat") else c?.optDouble("lat") ?: return@mapNotNull null
+            val pLon = if (e.has("lon")) e.optDouble("lon") else c?.optDouble("lon") ?: return@mapNotNull null
+            val tk = takes(t)
+            if (tk.isEmpty()) return@mapNotNull null
+            val name = t.optString("name").ifBlank {
+              t.optString("operator").takeIf { it.isNotBlank() }?.let { "$it recycling" }
+                ?: if ("Recycling centre" in tk) "Recycling centre" else "Recycling point"
+            }
+            DropOff(name, pLat, pLon, tk, miles(lat, lon, pLat, pLon))
+          }
+          return out.sortedBy { it.miles }.take(12)
+        }
+      } catch (e: Exception) {
+        Log.w("PacklessRecycling", "Overpass mirror failed", e)
+      }
+    }
+    throw IllegalStateException("No answer from the map")
+  }
+}
+
+/** Car screen: packaging drop-off points near you, nearest first. Tap one to drive there. */
+class RecyclingScreen(carContext: CarContext) : Screen(carContext) {
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+  private var list: List<DropOff>? = null
+  private var message = "Finding recycling points near you…"
+
+  init {
+    lifecycle.addObserver(object : DefaultLifecycleObserver {
+      override fun onDestroy(owner: LifecycleOwner) { scope.cancel() }
+    })
+    load()
+  }
+
+  private fun load() {
+    scope.launch {
+      try {
+        val app = carContext.applicationContext
+        val loc = NavigationLocationProvider(liveProviding = FusedNavigationLocationProvider(app), simulatedProvider = SimulatedLocationProvider(warpFactor = 1u))
+        val here = withContext(Dispatchers.IO) { withTimeoutOrNull(20_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() } }
+        if (here == null) { message = "Can't find where you are. Check location is on for PACKLESS Move."; invalidate(); return@launch }
+        val found = withContext(Dispatchers.IO) { here.toUserLocation().coordinates.let { PacklessRecycling.find(it.lat, it.lng) } }
+        list = found
+        if (found.isEmpty()) message = "No recycling points mapped within 5 miles."
+      } catch (e: Exception) {
+        Log.w(PacklessCarAppService.TAG, "Recycling search failed", e)
+        message = "Couldn't reach the map right now."
+      }
+      invalidate()
+    }
+  }
+
+  override fun onGetTemplate(): Template {
+    val items = list
+    val builder = ListTemplate.Builder().setTitle("Drop off packaging").setHeaderAction(Action.BACK)
+    if (items == null) return builder.setLoading(true).build()
+    val rows = ItemList.Builder().setNoItemsMessage(message)
+    items.take(6).forEach { d ->
+      rows.addItem(
+        Row.Builder()
+          .setTitle(d.name)
+          .addText("${d.miles} mi · ${d.takes.joinToString(", ")}")
+          .setOnClickListener { drive(d) }
+          .build(),
+      )
+    }
+    return builder.setSingleList(rows.build()).build()
+  }
+
+  private fun drive(d: DropOff) {
+    if (PacklessRunStore.routingUrl(carContext).isBlank()) {
+      CarToast.makeText(carContext, "Sat nav isn't set up in this build yet", CarToast.LENGTH_LONG).show()
+      return
+    }
+    val stop = CarStop(id = "recycling:${d.lat},${d.lon}", kind = "recycling", name = d.name, address = d.takes.joinToString(", "), lat = d.lat, lon = d.lon, parcels = 0)
+    screenManager.push(DriveScreen(carContext, stop))
+  }
+}

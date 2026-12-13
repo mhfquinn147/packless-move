@@ -157,7 +157,12 @@ class RunScreen(carContext: CarContext) : Screen(carContext) {
       .setTitle(if (stops.isEmpty()) "Today's run" else "Today's run · ${stops.size} to go")
       .setHeaderAction(Action.APP_ICON)
       .setSingleList(list.build())
-      .setActionStrip(ActionStrip.Builder().addAction(Action.Builder().setTitle("Refresh").setOnClickListener { invalidate() }.build()).build())
+      .setActionStrip(
+        ActionStrip.Builder()
+          .addAction(Action.Builder().setTitle("Recycling").setOnClickListener { screenManager.push(RecyclingScreen(carContext)) }.build())
+          .addAction(Action.Builder().setTitle("Refresh").setOnClickListener { invalidate() }.build())
+          .build(),
+      )
       .build()
   }
 
@@ -177,7 +182,12 @@ class RunScreen(carContext: CarContext) : Screen(carContext) {
 /** Arrived (or ended early): one tap to tick it off. */
 class ArrivedScreen(carContext: CarContext, private val stop: CarStop) : Screen(carContext) {
   override fun onGetTemplate(): Template =
-    MessageTemplate.Builder("${stop.name}\n${stop.kindLabel} · ${stop.parcelWords}")
+    if (stop.isDropOff) MessageTemplate.Builder("${stop.name}\nPackaging drop-off")
+      .setTitle("Arrived")
+      .setHeaderAction(Action.BACK)
+      .addAction(Action.Builder().setTitle("Done").setOnClickListener { screenManager.popToRoot() }.build())
+      .build()
+    else MessageTemplate.Builder("${stop.name}\n${stop.kindLabel} · ${stop.parcelWords}")
       .setTitle("Arrived")
       .setHeaderAction(Action.BACK)
       .addAction(Action.Builder().setTitle(stop.doneLabel).setOnClickListener { finish("done") }.build())

@@ -15,9 +15,11 @@ data class CarStop(
   val parcels: Int,
   val door: String? = null,
 ) {
-  val kindLabel: String get() = when (kind) { "drop" -> "Drop"; "collection" -> "Collection"; else -> "PACKLESS" }
-  val doneLabel: String get() = if (kind == "drop") "Delivered" else "Collected"
+  val kindLabel: String get() = when (kind) { "drop" -> "Drop"; "collection" -> "Collection"; "recycling" -> "Packaging drop-off"; else -> "PACKLESS" }
+  val doneLabel: String get() = when (kind) { "drop" -> "Delivered"; "recycling" -> "Dropped off"; else -> "Collected" }
   val parcelWords: String get() = if (parcels == 1) "1 parcel" else "$parcels parcels"
+  /** A recycling point, not part of the run: nothing to tick off. */
+  val isDropOff: Boolean get() = kind == "recycling"
 }
 
 /**

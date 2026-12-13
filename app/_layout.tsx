@@ -50,6 +50,7 @@ export default function RootLayout() {
           <Stack.Screen name="vehicle" options={{ title: 'Vehicle' }} />
           <Stack.Screen name="stop/add" options={{ title: 'Add a stop', presentation: 'modal' }} />
           <Stack.Screen name="stop/[id]" options={{ title: 'Stop' }} />
+          <Stack.Screen name="recycling" options={{ title: 'Drop off packaging' }} />
         </Stack>
       )}
     </SafeAreaProvider>
