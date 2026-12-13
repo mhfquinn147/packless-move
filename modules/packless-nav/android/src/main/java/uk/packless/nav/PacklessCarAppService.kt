@@ -160,7 +160,7 @@ class RunScreen(carContext: CarContext) : Screen(carContext) {
     val next = stops.firstOrNull()
     if (next != null && next.id != lastSpokenNext) {
       lastSpokenNext = next.id
-      voice.say("Next: ${next.kindLabel.lowercase(Locale.UK)} at ${next.name}, ${next.parcelWords}. ${stops.size} to go.")
+      voice.say("Next: ${next.kindLabel.lowercase(Locale.UK)} at ${next.name}" + (next.locker?.let { ", locker $it" } ?: "") + ", ${next.parcelWords}. ${stops.size} to go.")
     }
     val list = ItemList.Builder()
     if (stops.isEmpty()) list.setNoItemsMessage("No stops left. Add stops on your phone when you're parked.")
@@ -168,7 +168,7 @@ class RunScreen(carContext: CarContext) : Screen(carContext) {
       list.addItem(
         Row.Builder()
           .setTitle(if (i == 0) "Next · ${s.name}" else s.name)
-          .addText("${s.kindLabel} · ${s.parcelWords}" + if (s.address.isNotBlank() && s.address != s.name) " · ${s.address}" else "")
+          .addText(listOf(s.kindLabel, s.lockerWords, s.parcelWords).filter { it.isNotBlank() }.joinToString(" · ") + if (s.address.isNotBlank() && s.address != s.name) " · ${s.address}" else "")
           .setOnClickListener { drive(s) }
           .build(),
       )
@@ -207,7 +207,7 @@ class ArrivedScreen(carContext: CarContext, private val stop: CarStop) : Screen(
       .setHeaderAction(Action.BACK)
       .addAction(Action.Builder().setTitle("Done").setOnClickListener { screenManager.popToRoot() }.build())
       .build()
-    else MessageTemplate.Builder("${stop.name}\n${stop.kindLabel} · ${stop.parcelWords}")
+    else MessageTemplate.Builder("${stop.name}\n" + listOf(stop.kindLabel, stop.lockerWords, stop.parcelWords).filter { it.isNotBlank() }.joinToString(" · "))
       .setTitle("Arrived")
       .setHeaderAction(Action.BACK)
       .addAction(Action.Builder().setTitle(stop.doneLabel).setOnClickListener { finish("done") }.build())
@@ -352,6 +352,7 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
       mapContent = { _ ->
         if (PacklessMap.show3d(mode, near)) PacklessBuildings3d()
         PacklessStopMarker(target, tall = PacklessMap.show3d(mode, near))
+        stop.doorPoint?.let { PacklessDoorMarker(it) }
       },
     )
   }

@@ -122,3 +122,20 @@ private fun circle(c: GeographicCoordinate, radiusM: Double, sides: Int): String
   }
   return """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[$pts]]}}]}"""
 }
+
+/** The door itself (when WhichDoor knows it): an amber dot with a dark ring, beside the stop marker. */
+@Composable
+@MaplibreComposable
+fun PacklessDoorMarker(door: GeographicCoordinate) {
+  val point = """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":[${door.lng},${door.lat}]}}]}"""
+  val src = rememberGeoJsonSource(GeoJsonData.JsonString(point))
+  CircleLayer(
+    id = "packless-door",
+    source = src,
+    color = const(Color(0xFFFBBF24)),
+    radius = const(9.dp),
+    strokeColor = const(Color(0xFF202624)),
+    strokeWidth = const(3.dp),
+    pitchAlignment = const(CirclePitchAlignment.Map),
+  )
+}

@@ -19,6 +19,8 @@ class NavRequest : Record {
   @Field val address: String = ""
   @Field val door: String = ""
   @Field val mapMode: String = "auto"
+  @Field val doorLat: Double = 0.0
+  @Field val doorLon: Double = 0.0
   @Field val routingUrl: String = ""
   @Field val vehicle: String = "van"
   @Field val simulate: Boolean = false
@@ -45,6 +47,8 @@ class PacklessNavModule : Module() {
         .putExtra("address", req.address)
         .putExtra("door", req.door)
         .putExtra("mapMode", req.mapMode)
+        .putExtra("doorLat", req.doorLat)
+        .putExtra("doorLon", req.doorLon)
         .putExtra("routingUrl", req.routingUrl)
         .putExtra("vehicle", req.vehicle)
         .putExtra("simulate", req.simulate)

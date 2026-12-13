@@ -14,10 +14,18 @@ data class CarStop(
   val lon: Double?,
   val parcels: Int,
   val door: String? = null,
+  val doorLat: Double? = null,
+  val doorLon: Double? = null,
+  val locker: Int? = null,
 ) {
   val kindLabel: String get() = when (kind) { "drop" -> "Drop"; "collection" -> "Collection"; "recycling" -> "Packaging drop-off"; "place" -> "Destination"; else -> "PACKLESS" }
   val doneLabel: String get() = when (kind) { "drop" -> "Delivered"; "recycling" -> "Dropped off"; else -> "Collected" }
   val parcelWords: String get() = if (parcels == 1) "1 parcel" else "$parcels parcels"
+  /** "Locker 7", or "" when not at a locker. */
+  val lockerWords: String get() = locker?.let { "Locker $it" } ?: ""
+  /** The door's own position, when known. */
+  val doorPoint: uniffi.ferrostar.GeographicCoordinate? get() =
+    if (doorLat != null && doorLon != null && !(doorLat == 0.0 && doorLon == 0.0)) uniffi.ferrostar.GeographicCoordinate(doorLat, doorLon) else null
   /** A recycling point, not part of the run: nothing to tick off. */
   val isDropOff: Boolean get() = kind == "recycling" || kind == "place"
 }
@@ -59,6 +67,9 @@ object PacklessRunStore {
         lon = if (o.isNull("lon")) null else o.optDouble("lon"),
         parcels = o.optInt("parcels", 0),
         door = o.optString("door").takeIf { it.isNotBlank() && it != "null" },
+        doorLat = if (o.isNull("doorLat")) null else o.optDouble("doorLat").takeIf { !it.isNaN() },
+        doorLon = if (o.isNull("doorLon")) null else o.optDouble("doorLon").takeIf { !it.isNaN() },
+        locker = if (o.isNull("locker")) null else o.optInt("locker").takeIf { it > 0 },
       )
     }
   }

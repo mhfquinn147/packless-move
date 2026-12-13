@@ -34,6 +34,8 @@ export interface Destination {
   lat?: number | null;
   lon?: number | null;
   door?: string | null;
+  doorLat?: number | null;
+  doorLon?: number | null;
 }
 
 /** Drives to a place with our own sat nav when it can, otherwise hands off to Google Maps. */
@@ -45,6 +47,8 @@ export async function navigateTo(d: Destination, v: Vehicle | null): Promise<Nav
       name: d.name,
       address: d.address ?? '',
       door: d.door ?? '',
+      doorLat: d.doorLat ?? 0,
+      doorLon: d.doorLon ?? 0,
       mapMode: await getMapMode(),
       routingUrl: ROUTING_URL,
       vehicle: v?.vehicleClass === 'car' ? 'car' : 'van',

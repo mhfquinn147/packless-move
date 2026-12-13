@@ -89,6 +89,10 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
   private val roadState = mutableStateOf<PacklessRoadInfo?>(null)
   private val mapMode: MapMode by lazy { MapMode.from(intent.getStringExtra("mapMode")) }
   private var destination: GeographicCoordinate? = null
+  private val doorPoint: GeographicCoordinate? by lazy {
+    val la = intent.getDoubleExtra("doorLat", 0.0); val lo = intent.getDoubleExtra("doorLon", 0.0)
+    if (la == 0.0 && lo == 0.0) null else GeographicCoordinate(la, lo)
+  }
 
   /** Our own lines (door countdown), queued after the turn instructions rather than over them. */
   private fun say(text: String) {
@@ -128,6 +132,7 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
             mapContent = { _ ->
               if (PacklessMap.show3d(mapMode, near)) PacklessBuildings3d()
               target?.let { PacklessStopMarker(it, tall = PacklessMap.show3d(mapMode, near)) }
+              doorPoint?.let { PacklessDoorMarker(it) }
             },
           )
           ahead?.let { StopCard(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp, start = 16.dp, end = 16.dp)) }

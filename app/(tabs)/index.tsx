@@ -121,7 +121,7 @@ export default function Run() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Drive to ${next.name}`}
-          onPress={() => void navigateTo({ name: next.name, address: next.address, lat: next.lat, lon: next.lon, door: next.door }, vehicle)}
+          onPress={() => void navigateTo({ name: next.name, address: next.address, lat: next.lat, lon: next.lon, door: next.door, doorLat: next.doorLat, doorLon: next.doorLon }, vehicle)}
           style={({ pressed }) => ({ backgroundColor: fixed.heroBg, borderRadius: 22, padding: space.m, flexDirection: 'row', alignItems: 'center', gap: space.m, opacity: pressed ? 0.85 : 1 })}
         >
           <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: fixed.heroAccent, alignItems: 'center', justifyContent: 'center' }}>
@@ -129,7 +129,7 @@ export default function Run() {
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ color: fixed.heroQuiet, fontSize: 14, fontWeight: '700' }}>
-              {`Stop ${stats.done + stats.failed + 1} of ${stats.total} · ${next.parcels} ${next.parcels === 1 ? 'parcel' : 'parcels'}`}
+              {`Stop ${stats.done + stats.failed + 1} of ${stats.total} · ${next.parcels} ${next.parcels === 1 ? 'parcel' : 'parcels'}${next.locker ? ` · Locker ${next.locker}` : ''}`}
             </Text>
             <Text numberOfLines={1} style={{ color: fixed.heroAccent, fontSize: 24, fontWeight: '900' }}>{next.name}</Text>
             {next.address ? <Text numberOfLines={1} style={{ color: fixed.heroText, fontSize: 14 }}>{next.address}</Text> : null}
@@ -188,7 +188,7 @@ export default function Run() {
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Ionicons name={KIND_ICON[s.kind]} size={14} color={t.quiet} />
-                  <Text style={{ color: t.quiet, fontSize: 13, fontWeight: '800', letterSpacing: 0.5 }}>{KIND_LABEL[s.kind].toUpperCase()}{isNext ? ' · NEXT' : ''}</Text>
+                  <Text style={{ color: t.quiet, fontSize: 13, fontWeight: '800', letterSpacing: 0.5 }}>{KIND_LABEL[s.kind].toUpperCase()}{s.locker ? ` · LOCKER ${s.locker}` : ''}{isNext ? ' · NEXT' : ''}</Text>
                 </View>
                 <Text numberOfLines={1} style={{ color: t.text, fontSize: 18, fontWeight: '800', textDecorationLine: done ? 'line-through' : 'none' }}>{s.name}</Text>
                 {s.address ? <Text numberOfLines={1} style={{ color: t.quiet, fontSize: 14 }}>{s.address}</Text> : null}

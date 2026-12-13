@@ -13,6 +13,9 @@ export interface NewStop {
   lat: number | null;
   lon: number | null;
   door: string | null;
+  doorLat?: number | null;
+  doorLon?: number | null;
+  locker?: number | null;
   parcels: number;
   note: string;
 }
@@ -35,7 +38,7 @@ export async function todaysStops(): Promise<Stop[]> {
   syncCarRun(
     displayOrder(stops)
       .filter(s => s.status === 'todo')
-      .map(s => ({ id: s.id, kind: s.kind, name: s.name, address: s.address, lat: s.lat, lon: s.lon, parcels: s.parcels, door: s.door })),
+      .map(s => ({ id: s.id, kind: s.kind, name: s.name, address: s.address, lat: s.lat, lon: s.lon, parcels: s.parcels, door: s.door, doorLat: s.doorLat ?? null, doorLon: s.doorLon ?? null, locker: s.locker ?? null })),
     routingUrl(),
     await getMapMode(),
   );

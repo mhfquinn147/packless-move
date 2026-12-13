@@ -12,6 +12,9 @@ export interface Place {
   lat: number;
   lon: number;
   door: string | null;
+  /** The door's own position, when WhichDoor knows it. */
+  doorLat?: number;
+  doorLon?: number;
   /** Miles from you, when your position is known. */
   miles?: number;
 }
@@ -99,7 +102,8 @@ async function whichDoor(q: string, near: Near | null): Promise<Place[]> {
     const lat = r.stop?.lat ?? r.door?.lat ?? r.lat;
     const lon = r.stop?.lon ?? r.door?.lon ?? r.lon;
     if (!num(lat) || !num(lon)) continue;
-    out.push({ name: r.name || q, address: r.address ?? '', lat, lon, door: r.door?.label || null });
+    const dl = r.door?.lat, dn = r.door?.lon;
+    out.push({ name: r.name || q, address: r.address ?? '', lat, lon, door: r.door?.label || null, ...(num(dl) && num(dn) ? { doorLat: dl, doorLon: dn } : {}) });
   }
   return out;
 }

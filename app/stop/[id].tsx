@@ -56,6 +56,7 @@ export default function StopDetail() {
         <HeroTitle sub={stop.address || undefined}>{stop.name}</HeroTitle>
         <View style={{ flexDirection: 'row', gap: space.m }}>
           <Stat value={String(stop.parcels)} label={stop.parcels === 1 ? 'parcel' : 'parcels'} />
+          {stop.locker ? <Stat value={String(stop.locker)} label="locker" /> : null}
           <Stat value={todo ? 'To do' : stop.status === 'done' ? DONE_LABEL[stop.kind] : 'Not done'} label="status" />
         </View>
       </Hero>
@@ -64,7 +65,7 @@ export default function StopDetail() {
 
       {todo ? (
         <>
-          <BigButton label="Navigate" onPress={() => void navigateTo({ name: stop.name, address: stop.address, lat: stop.lat, lon: stop.lon, door: stop.door }, vehicle)} />
+          <BigButton label="Navigate" onPress={() => void navigateTo({ name: stop.name, address: stop.address, lat: stop.lat, lon: stop.lon, door: stop.door, doorLat: stop.doorLat, doorLon: stop.doorLon }, vehicle)} />
           <Pair>
             <Half><Button label={DONE_LABEL[stop.kind]} onPress={() => void mark('done')} /></Half>
             <Half><Button label="Couldn't do it" kind="secondary" onPress={() => void mark('failed')} /></Half>

@@ -119,6 +119,11 @@ export interface Stop {
   lat: number | null;
   lon: number | null;
   door: string | null;
+  /** Where the door itself is, when WhichDoor knows it (the stop point can be a few metres away). */
+  doorLat?: number | null;
+  doorLon?: number | null;
+  /** PACKLESS locker number, when the drop or collection is at a locker point. */
+  locker?: number | null;
   parcels: number;
   note: string;
   status: StopStatus;

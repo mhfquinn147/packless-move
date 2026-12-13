@@ -9,6 +9,9 @@ export interface NavRequest {
   address?: string;
   /** The door to use, when WhichDoor knows it. */
   door?: string;
+  /** The door's position (0,0 when unknown). */
+  doorLat?: number;
+  doorLon?: number;
   /** 'auto' = flat while driving, 3D near the stop; 'flat'; or '3d' all the time. */
   mapMode?: MapMode;
   routingUrl: string;
@@ -40,6 +43,9 @@ export interface CarStop {
   lon: number | null;
   parcels: number;
   door: string | null;
+  doorLat: number | null;
+  doorLon: number | null;
+  locker: number | null;
 }
 
 /** What the driver ticked off on the car screen. */

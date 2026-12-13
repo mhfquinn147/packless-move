@@ -38,6 +38,7 @@ export default function AddStop() {
   const [lines, setLines] = useState<string[]>([]);
   const [parcels, setParcels] = useState(1);
   const [note, setNote] = useState('');
+  const [locker, setLocker] = useState('');
   const [near, setNear] = useState<Near | null>(null);
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
 
@@ -93,11 +94,14 @@ export default function AddStop() {
       lat: chosen?.lat ?? null,
       lon: chosen?.lon ?? null,
       door: chosen?.door ?? null,
+      doorLat: chosen?.doorLat ?? null,
+      doorLon: chosen?.doorLon ?? null,
+      locker: /^\d{1,3}$/.test(locker.trim()) ? Number(locker.trim()) : null,
       parcels,
       note: note.trim(),
     });
     if (addAnother) {
-      setQuery(''); setFound([]); setChosen(null); setParcels(1); setNote(''); setLines([]);
+      setQuery(''); setFound([]); setChosen(null); setParcels(1); setNote(''); setLines([]); setLocker('');
     } else {
       router.back();
     }
@@ -105,7 +109,7 @@ export default function AddStop() {
 
   function pick(p: Place) {
     if (goMode) {
-      void navigateTo({ name: p.name, address: p.address, lat: p.lat, lon: p.lon, door: p.door }, vehicle);
+      void navigateTo({ name: p.name, address: p.address, lat: p.lat, lon: p.lon, door: p.door, doorLat: p.doorLat, doorLon: p.doorLon }, vehicle);
       return;
     }
     setChosen(p);
@@ -198,6 +202,7 @@ export default function AddStop() {
           )}
           {chosen?.door ? <Body quiet>Door: {chosen.door}</Body> : null}
           <Stepper label="Parcels" value={parcels} onChange={setParcels} min={1} />
+          <Field label="Locker number (optional)" value={locker} onChangeText={v => setLocker(v.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" placeholder="e.g. 7" />
           <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="e.g. leave with neighbour at 16" />
           <BigButton label="Add to run" disabled={!query.trim() && !chosen} onPress={() => void save(false)} />
           <Button label="Add and add another" kind="secondary" disabled={!query.trim() && !chosen} onPress={() => void save(true)} />
