@@ -86,6 +86,7 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
   private var speaker: TextToSpeech? = null
   private var approach: PacklessApproach? = null
   private val approachState = mutableStateOf<PacklessApproach?>(null)
+  private val roadState = mutableStateOf<PacklessRoadInfo?>(null)
   private val mapMode: MapMode by lazy { MapMode.from(intent.getStringExtra("mapMode")) }
   private var destination: GeographicCoordinate? = null
 
@@ -130,6 +131,8 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
             },
           )
           ahead?.let { StopCard(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp, start = 16.dp, end = 16.dp)) }
+          val roadAhead = roadState.value?.ahead?.collectAsState()?.value
+          if (ahead == null && roadAhead != null) RoadCard(roadAhead, Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp, start = 16.dp, end = 16.dp))
           Text(
             intent.getStringExtra("name").orEmpty(),
             color = Color(0xFFA3E635),
@@ -201,8 +204,14 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
           val a = PacklessApproach(lifecycleScope, dest, label, intent.getStringExtra("door")?.takeIf { it.isNotBlank() }) { say(it) }
           approach = a
           approachState.value = a
+          val road = PacklessRoadInfo(lifecycleScope) { say(it) }
+          roadState.value = road
+          road.start(route, dest)
           lifecycleScope.launch {
-            vm.navigationUiState.collect { s -> try { a.update(s) } catch (e: Exception) { Log.w(TAG, "approach", e) } }
+            vm.navigationUiState.collect { s ->
+              try { a.update(s) } catch (e: Exception) { Log.w(TAG, "approach", e) }
+              try { road.update(s) } catch (e: Exception) { Log.w(TAG, "road info", e) }
+            }
           }
           lifecycleScope.launch {
             newCore.state.collect { s -> if (s.tripState is TripState.Complete) end("arrived") }
@@ -218,6 +227,7 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
   private fun end(result: String) {
     if (finished) return
     finished = true
+    roadState.value?.stop()
     try { core?.stopNavigation() } catch (e: Exception) { Log.w(TAG, "stopNavigation", e) }
     tts?.shutdown()
     setResult(if (result == "arrived") RESULT_OK else RESULT_CANCELED, Intent().putExtra("result", result))
@@ -264,5 +274,22 @@ private fun StopCard(a: StopAhead, modifier: Modifier) {
     )
     if (bits.isNotEmpty()) Text(bits.joinToString(" · "), color = Color(0xFFF7F8F4), fontSize = 18.sp, fontWeight = FontWeight.Bold)
     a.door?.let { Text("Door: $it", color = Color(0xFFB9C1BC), fontSize = 15.sp) }
+  }
+}
+
+/** The next incident or roadworks ahead (within 10 miles), with its source credit. */
+@androidx.compose.runtime.Composable
+private fun RoadCard(r: RoadAhead, modifier: Modifier) {
+  Column(
+    modifier
+      .background(Color(0xF2202624), RoundedCornerShape(18.dp))
+      .padding(horizontal = 18.dp, vertical = 12.dp),
+  ) {
+    Text(
+      if (r.miles < 0.2) "Ahead now" else "In ${r.miles} mi",
+      color = Color(0xFFFBBF24), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+    )
+    Text(r.warning.sentence, color = Color(0xFFF7F8F4), fontSize = 16.sp, maxLines = 3)
+    if (r.credit.isNotBlank()) Text(r.credit, color = Color(0xFFB9C1BC), fontSize = 10.sp, maxLines = 2)
   }
 }

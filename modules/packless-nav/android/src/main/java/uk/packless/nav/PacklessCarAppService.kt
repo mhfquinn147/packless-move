@@ -233,6 +233,7 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
   private val surfaceAreaTracker = SurfaceAreaTracker { surfaceGestureCallback = it }
   private val voice = CarVoice(carContext)
   private var approach: PacklessApproach? by mutableStateOf(null)
+  private var road: PacklessRoadInfo? = null
   private val mapMode = PacklessRunStore.mapMode(carContext)
   private val notifications = TurnByTurnNotificationManager(context = carContext, smallIconRes = R.drawable.ic_stat_packless)
 
@@ -280,6 +281,7 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
         model = vm
         val a = PacklessApproach(scope, dest, listOf(stop.name, stop.address).filter { it.isNotBlank() }.joinToString(", "), stop.door) { voice.queue(it) }
         approach = a
+        road = PacklessRoadInfo(scope) { voice.queue(it) }.also { it.start(route, dest) }
         bridge = PacklessNavManagerBridge(
           navigationManager = carContext.getCarService(NavigationManager::class.java),
           context = carContext,
@@ -292,6 +294,7 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
           vm.navigationUiState.collect { s ->
             uiState = s
             try { a.update(s) } catch (e: Exception) { Log.w(PacklessCarAppService.TAG, "approach", e) }
+            try { road?.update(s) } catch (e: Exception) { Log.w(PacklessCarAppService.TAG, "road info", e) }
             invalidate()
             if (s.tripState is TripState.Complete) arrived()
           }
@@ -317,6 +320,7 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
   private fun stopTrip() {
     if (ended) return
     ended = true
+    road?.stop()
     bridge?.stop()
     try { core?.stopNavigation() } catch (e: Exception) { Log.w(PacklessCarAppService.TAG, "stopNavigation", e) }
     tts?.shutdown()
