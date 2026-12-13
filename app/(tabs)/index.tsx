@@ -87,6 +87,16 @@ export default function Run() {
 
   return (
     <Screen>
+      <Pressable
+        accessibilityRole="search"
+        accessibilityLabel="Where to? Search a place, address or postcode"
+        onPress={() => router.push('/stop/add?go=1')}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 60, paddingHorizontal: space.m, borderRadius: 30, backgroundColor: t.surface, borderWidth: 2, borderColor: t.line, opacity: pressed ? 0.85 : 1 })}
+      >
+        <Ionicons name="search" size={24} color={t.text} />
+        <Text style={{ flex: 1, color: t.quiet, fontSize: 18, fontWeight: '700' }}>Where to?</Text>
+        <Ionicons name="scan" size={24} color={t.quiet} />
+      </Pressable>
       {showMap ? (
         <View style={{ height: 340, borderRadius: 24, overflow: 'hidden', backgroundColor: fixed.heroBg }}>
           <RunMap pins={pins} style={{ flex: 1 }} />

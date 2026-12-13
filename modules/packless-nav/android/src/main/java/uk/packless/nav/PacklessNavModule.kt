@@ -2,6 +2,10 @@ package uk.packless.nav
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -55,6 +59,25 @@ class PacklessNavModule : Module() {
     // Stops ticked off in the car since last asked: JSON array of {id, status, at}.
     Function("takeCarResults") {
       appContext.reactContext?.let { PacklessRunStore.take(it) } ?: "[]"
+    }
+
+    // Reads the lines of text in a photo, on the phone (ML Kit, offline). Returns them top to bottom.
+    AsyncFunction("readText") { uri: String, promise: Promise ->
+      val ctx = appContext.reactContext
+      if (ctx == null) { promise.resolve(emptyList<String>()); return@AsyncFunction }
+      try {
+        val image = InputImage.fromFilePath(ctx, Uri.parse(uri))
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(image)
+          .addOnSuccessListener { text ->
+            val lines = text.textBlocks
+              .sortedBy { it.boundingBox?.top ?: 0 }
+              .flatMap { b -> b.lines.map { it.text } }
+            promise.resolve(lines)
+          }
+          .addOnFailureListener { promise.resolve(emptyList<String>()) }
+      } catch (e: Exception) {
+        promise.resolve(emptyList<String>())
+      }
     }
 
     // Today's run as a map (numbered pins).

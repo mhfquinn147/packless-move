@@ -25,6 +25,7 @@ interface NativeNav {
   start(req: NavRequest): Promise<NavResult>;
   syncRun(stopsJson: string, routingUrl: string, mapMode: string): void;
   takeCarResults(): string;
+  readText(uri: string): Promise<string[]>;
 }
 
 export type MapMode = 'auto' | 'flat' | '3d';
@@ -75,4 +76,10 @@ export function takeCarResults(): CarResult[] {
         ((r as CarResult).status === 'done' || (r as CarResult).status === 'failed'),
     );
   } catch { return []; }
+}
+
+/** The lines of text in a photo, read on the phone. Empty if this build can't read text. */
+export async function readText(uri: string): Promise<string[]> {
+  if (!native) return [];
+  try { return await native.readText(uri); } catch { return []; }
 }

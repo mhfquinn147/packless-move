@@ -22,6 +22,8 @@ dependencies {
   // Ferrostar: open-source turn-by-turn navigation on MapLibre. Same version as WhichDoor.
   def ferrostarVersion = '0.55.0'
   implementation "com.stadiamaps.ferrostar:core:$ferrostarVersion"
+  // Reads an address from a photo (label, paperwork, road sign) on the phone itself, no upload.
+  implementation "com.google.mlkit:text-recognition:16.0.1"
   implementation "com.stadiamaps.ferrostar:ui-compose:$ferrostarVersion"
   implementation "com.stadiamaps.ferrostar:ui-maplibre:$ferrostarVersion"
   implementation "com.stadiamaps.ferrostar:google-play-services:$ferrostarVersion"

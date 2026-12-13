@@ -45,7 +45,15 @@
           "isAndroidForegroundServiceEnabled": false
         }
       ],
-      "./plugins/withPacklessNav"
+      "./plugins/withPacklessNav",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "PACKLESS Move uses the camera to read an address from a parcel label, paperwork or a road sign. The photo stays on your phone.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
