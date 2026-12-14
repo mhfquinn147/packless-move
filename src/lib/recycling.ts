@@ -72,7 +72,7 @@ export type NearKind = 'recycling' | 'foodbank' | 'point';
 export function nearKindFromWords(words: string): NearKind | null {
   const t = words.toLowerCase();
   if (/food ?banks?/.test(t)) return 'foodbank';
-  if (/\blockers?\b|packless points?/.test(t)) return 'point';
+  if (/packless (points?|shops?)/.test(t)) return 'point';
   if (/recycl|\btip\b|bottle bank|carrier bag|drop off packaging/.test(t)) return 'recycling';
   return null;
 }
@@ -130,7 +130,7 @@ export async function findFoodBanks(lat: number, lon: number, radiusM = 15000): 
   return parseFoodBanks(els, lat, lon);
 }
 
-/** PACKLESS Points (our lockers). None are live yet: add each one here when it goes on a wall. */
+/** PACKLESS Points (partner shops). None are live yet: add each one here when it joins. */
 export const PACKLESS_POINTS: { name: string; lat: number; lon: number }[] = [];
 
 export function findPoints(lat: number, lon: number): DropOff[] {

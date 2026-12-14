@@ -115,7 +115,7 @@ object PacklessRecycling {
       .sortedBy { it.miles }.take(12)
   }
 
-  /** PACKLESS Points (our lockers). None are live yet: add each one here when it goes on a wall. */
+  /** PACKLESS Points (partner shops). None are live yet: add each one here when it joins. */
   private val points: List<Triple<String, Double, Double>> = emptyList()
 
   fun findPoints(lat: Double, lon: Double): List<DropOff> =
@@ -127,7 +127,7 @@ object PacklessRecycling {
 enum class NearKind(val title: String, val searching: String, val empty: String, val stopKind: String) {
   RECYCLING("Drop off packaging", "Finding recycling points near you…", "No recycling points mapped within 5 miles.", "recycling"),
   FOOD_BANK("Food banks", "Finding food banks near you…", "No food banks mapped within 10 miles.", "foodbank"),
-  POINT("PACKLESS Points", "Finding PACKLESS Points…", "PACKLESS Points open soon.", "point"),
+  POINT("PACKLESS Points", "Finding PACKLESS Points…", "PACKLESS Points are starting soon.", "point"),
   ;
 
   /** Blocking: call off the main thread. */
@@ -145,7 +145,7 @@ class NearMeScreen(carContext: CarContext) : Screen(carContext) {
     listOf(
       NearKind.RECYCLING to "Recycling points and centres",
       NearKind.FOOD_BANK to "Donate food, check times before you go",
-      NearKind.POINT to "Our lockers: give, swap and collect",
+      NearKind.POINT to "Local shops that pass packaging on",
     ).forEach { (k, sub) ->
       rows.addItem(Row.Builder().setTitle(k.title).addText(sub).setBrowsable(true).setOnClickListener { screenManager.push(RecyclingScreen(carContext, k)) }.build())
     }

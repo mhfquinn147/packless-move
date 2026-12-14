@@ -35,7 +35,7 @@ import org.json.JSONObject
  *  - "next stop", "next drop" → the next stop on today's run
  *  - "recycling", "tip", "recycling centre" → the nearest packaging drop-off point
  *  - "food bank" → the nearest food bank
- *  - "locker", "PACKLESS point" → the nearest PACKLESS Point
+ *  - "PACKLESS Point", "PACKLESS shop" → the nearest PACKLESS Point
  *  - anything else ("cheapest diesel", "nearest toilet", "Tesco Helsby", a postcode) → WhichDoor's
  *    place search, which knows doors, stop points and Fuel Finder prices (same owner)
  * Only the words and a rounded position are sent; nothing is stored.
@@ -64,7 +64,7 @@ object PacklessAsk {
   fun isNextStop(t: String) = Regex("^(my |the )?next (stop|drop|collection|job)$").matches(t)
   fun isRecycling(t: String) = Regex("(recycling|recycle|tip\\b|bottle bank|carrier bag)").containsMatchIn(t)
   fun isFoodBank(t: String) = Regex("food ?banks?").containsMatchIn(t)
-  fun isLocker(t: String) = Regex("(\\blockers?\\b|packless points?)").containsMatchIn(t)
+  fun isLocker(t: String) = Regex("packless (points?|shops?)").containsMatchIn(t)
 
   data class Found(val name: String, val address: String, val lat: Double, val lon: Double, val door: String?)
 
@@ -144,7 +144,7 @@ class AskScreen(carContext: CarContext, private val words: String?, private val 
         }
         if (PacklessAsk.isLocker(t)) {
           val d = PacklessRecycling.findPoints(here.lat, here.lng).firstOrNull()
-          if (d == null) fail("PACKLESS Points open soon. There isn't one live yet.")
+          if (d == null) fail("PACKLESS Points are starting soon. There isn't one near you yet.")
           else go(CarStop("point:${d.lat},${d.lon}", "point", d.name, "PACKLESS Point", d.lat, d.lon, 0), "Nearest PACKLESS Point: ${d.name}, ${d.miles} miles.")
           return@launch
         }
