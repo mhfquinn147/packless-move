@@ -35,7 +35,7 @@ import org.json.JSONObject
  *  - "next stop", "next drop" → the next stop on today's run
  *  - "recycling", "tip", "recycling centre" → the nearest packaging drop-off point
  *  - "food bank" → the nearest food bank
- *  - "PACKLESS Point", "PACKLESS shop" → the nearest PACKLESS Point
+ *  - "Reuse Crew Point", "Reuse Crew shop" → the nearest Reuse Crew Point
  *  - anything else ("cheapest diesel", "nearest toilet", "Tesco Helsby", a postcode) → WhichDoor's
  *    place search, which knows doors, stop points and Fuel Finder prices (same owner)
  * Only the words and a rounded position are sent; nothing is stored.
@@ -64,7 +64,7 @@ object PacklessAsk {
   fun isNextStop(t: String) = Regex("^(my |the )?next (stop|drop|collection|job)$").matches(t)
   fun isRecycling(t: String) = Regex("(recycling|recycle|tip\\b|bottle bank|carrier bag)").containsMatchIn(t)
   fun isFoodBank(t: String) = Regex("food ?banks?").containsMatchIn(t)
-  fun isLocker(t: String) = Regex("packless (points?|shops?)").containsMatchIn(t)
+  fun isLocker(t: String) = Regex("(packless|reuse crew) (points?|shops?)").containsMatchIn(t)
 
   data class Found(val name: String, val address: String, val lat: Double, val lon: Double, val door: String?)
 
@@ -132,7 +132,7 @@ class AskScreen(carContext: CarContext, private val words: String?, private val 
         val app = carContext.applicationContext
         val loc = NavigationLocationProvider(liveProviding = FusedNavigationLocationProvider(app), simulatedProvider = SimulatedLocationProvider(warpFactor = 1u))
         val here = withContext(Dispatchers.IO) { withTimeoutOrNull(15_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() } }?.toUserLocation()?.coordinates
-        if (here == null) { fail("Can't find where you are. Check location is on for PACKLESS."); return@launch }
+        if (here == null) { fail("Can't find where you are. Check location is on for Reuse Crew."); return@launch }
         if (PacklessAsk.isFoodBank(t)) {
           val d = withContext(Dispatchers.IO) { PacklessRecycling.findFoodBanks(here.lat, here.lng) }.firstOrNull()
           if (d == null) fail("No food banks mapped within 10 miles.")
@@ -144,8 +144,8 @@ class AskScreen(carContext: CarContext, private val words: String?, private val 
         }
         if (PacklessAsk.isLocker(t)) {
           val d = PacklessRecycling.findPoints(here.lat, here.lng).firstOrNull()
-          if (d == null) fail("PACKLESS Points are starting soon. There isn't one near you yet.")
-          else go(CarStop("point:${d.lat},${d.lon}", "point", d.name, "PACKLESS Point", d.lat, d.lon, 0), "Nearest PACKLESS Point: ${d.name}, ${d.miles} miles.")
+          if (d == null) fail("Reuse Crew Points are starting soon. There isn't one near you yet.")
+          else go(CarStop("point:${d.lat},${d.lon}", "point", d.name, "Reuse Crew Point", d.lat, d.lon, 0), "Nearest Reuse Crew Point: ${d.name}, ${d.miles} miles.")
           return@launch
         }
         if (PacklessAsk.isRecycling(t)) {
@@ -172,7 +172,7 @@ class AskScreen(carContext: CarContext, private val words: String?, private val 
 
   override fun onGetTemplate(): Template =
     MessageTemplate.Builder(message)
-      .setTitle("PACKLESS")
+      .setTitle("Reuse Crew")
       .setHeaderAction(Action.BACK)
       .build()
 }

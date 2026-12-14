@@ -1,4 +1,4 @@
-// PACKLESS Collect: one big button to log a collection, this month at a glance, and the log to share.
+// Reuse Crew Collect: one big button to log a collection, this month at a glance, and the log to share.
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, Share, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,7 +22,7 @@ export default function Collect() {
 
   function share() {
     if (month.length === 0) return;
-    void Share.share({ title: `PACKLESS Collect log, ${monthName}`, message: toCsv(month) });
+    void Share.share({ title: `Reuse Crew Collect log, ${monthName}`, message: toCsv(month) });
   }
 
   function remove(e: CollectEntry) {

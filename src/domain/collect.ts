@@ -1,4 +1,4 @@
-// PACKLESS Collect: a simple log of packaging collected from businesses,
+// Reuse Crew Collect: a simple log of packaging collected from businesses,
 // so each collection has a transfer note number and a record of where it went.
 
 export type Material = 'cardboard' | 'film' | 'paper' | 'crates';

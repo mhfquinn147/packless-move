@@ -1,7 +1,7 @@
 // Today's run: pure helpers, tested.
 import type { Stop, StopKind } from './types';
 
-export const KIND_LABEL: Record<StopKind, string> = { drop: 'Drop', collection: 'Collection', packless: 'PACKLESS' };
+export const KIND_LABEL: Record<StopKind, string> = { drop: 'Drop', collection: 'Collection', packless: 'Reuse Crew' };
 export const DONE_LABEL: Record<StopKind, string> = { drop: 'Delivered', collection: 'Collected', packless: 'Collected' };
 
 /** Local date as YYYY-MM-DD (not UTC, so a 00:30 stop belongs to the right day). */

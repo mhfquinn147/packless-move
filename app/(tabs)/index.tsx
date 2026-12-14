@@ -238,7 +238,7 @@ export default function Run() {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: t.text, fontSize: 18, fontWeight: '800' }}>Near me</Text>
-          <Text style={{ color: t.quiet, fontSize: 14 }}>Recycling, food banks and PACKLESS Points</Text>
+          <Text style={{ color: t.quiet, fontSize: 14 }}>Recycling, food banks and Reuse Crew Points</Text>
         </View>
         <Ionicons name="chevron-forward" size={22} color={t.quiet} />
       </Pressable>
@@ -251,7 +251,7 @@ export default function Run() {
         >
           <Ionicons name="leaf" size={26} color={fixed.packless} />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: fixed.heroText, fontSize: 17, fontWeight: '800' }}>PACKLESS collections on your way</Text>
+            <Text style={{ color: fixed.heroText, fontSize: 17, fontWeight: '800' }}>Reuse Crew collections on your way</Text>
             <Text style={{ color: fixed.heroQuiet, fontSize: 14 }}>See how they'll look (examples)</Text>
           </View>
           <Ionicons name="chevron-forward" size={22} color={fixed.heroQuiet} />

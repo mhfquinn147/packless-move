@@ -7,7 +7,7 @@
 - **Short description:** Log the journeys you already make, and the space you have free.
 - **Full description (draft):**
 
-  PACKLESS Move is for professional drivers working with PACKLESS. Log the journeys you're already making: mileage, battery or fuel, energy cost and the space you have free. Everything is clearly marked as measured or estimated. Your own sat nav still does the navigating: open any journey in Google Maps or Waze. In this early version your data stays on your phone. PACKLESS collections are shown as clearly labelled examples until the pilot begins.
+  PACKLESS Move is for professional drivers working with PACKLESS. Log the journeys you're already making: mileage, battery or fuel, energy cost and the space you have free. Everything is clearly marked as measured or estimated. Your own sat nav still does the navigating: open any journey in Google Maps or Waze. In this early version your data stays on your phone. Reuse Crew collections are shown as clearly labelled examples until the pilot begins.
 
 - **Screenshots needed:** at least 2 phone screenshots, for example Today, Journey, journey evidence and Collections (examples). Capture them from the test APK on a real phone.
 

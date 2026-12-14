@@ -11,7 +11,7 @@ export const TAKES_LABEL: Record<Takes, string> = {
   clothes: 'Clothes',
   centre: 'Recycling centre',
   foodbank: 'Food bank',
-  point: 'PACKLESS Point',
+  point: 'Reuse Crew Point',
 };
 
 export interface DropOff {
@@ -72,7 +72,7 @@ export type NearKind = 'recycling' | 'foodbank' | 'point';
 export function nearKindFromWords(words: string): NearKind | null {
   const t = words.toLowerCase();
   if (/food ?banks?/.test(t)) return 'foodbank';
-  if (/packless (points?|shops?)/.test(t)) return 'point';
+  if (/(packless|reuse crew) (points?|shops?)/.test(t)) return 'point';
   if (/recycl|\btip\b|bottle bank|carrier bag|drop off packaging/.test(t)) return 'recycling';
   return null;
 }
@@ -130,7 +130,7 @@ export async function findFoodBanks(lat: number, lon: number, radiusM = 15000): 
   return parseFoodBanks(els, lat, lon);
 }
 
-/** PACKLESS Points (partner shops). None are live yet: add each one here when it joins. */
+/** Reuse Crew Points (partner shops). None are live yet: add each one here when it joins. */
 export const PACKLESS_POINTS: { name: string; lat: number; lon: number }[] = [];
 
 export function findPoints(lat: number, lon: number): DropOff[] {

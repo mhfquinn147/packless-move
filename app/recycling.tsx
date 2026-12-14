@@ -19,7 +19,7 @@ const FILTERS: (Takes | 'all')[] = ['all', 'bags', 'cardboard', 'glass', 'centre
 const KINDS: { kind: NearKind; label: string; icon: IconName; title: string; sub: string; empty: string }[] = [
   { kind: 'recycling', label: 'Recycling', icon: 'leaf', title: 'Drop off packaging', sub: 'Recycling points near you, nearest first', empty: 'Nothing like that mapped within 5 miles.' },
   { kind: 'foodbank', label: 'Food banks', icon: 'basket', title: 'Food banks', sub: 'Opening times vary, check before you go', empty: 'No food banks mapped within 10 miles.' },
-  { kind: 'point', label: 'PACKLESS Points', icon: 'grid', title: 'PACKLESS Points', sub: 'Local shops that pass packaging on', empty: 'PACKLESS Points are starting soon.' },
+  { kind: 'point', label: 'Reuse Crew Points', icon: 'grid', title: 'Reuse Crew Points', sub: 'Local shops that pass packaging on', empty: 'Reuse Crew Points are starting soon.' },
 ];
 
 type State = { kind: 'loading' } | { kind: 'no-permission' } | { kind: 'error' } | { kind: 'ready'; list: DropOff[] };
@@ -143,7 +143,7 @@ export default function Recycling() {
 
       {state.kind === 'ready' && list.length > 0 && (
         <Text style={{ color: t.quiet, fontSize: 12 }}>
-          {what === 'point' ? 'PACKLESS Points are local shops that keep spare packaging for anyone to take.' : `Map data © OpenStreetMap contributors. ${what === 'foodbank' ? 'Opening times vary, so check before you go.' : 'What each point takes is as mapped by volunteers, so check the signs when you get there.'}`}
+          {what === 'point' ? 'Reuse Crew Points are local shops that keep spare packaging for anyone to take.' : `Map data © OpenStreetMap contributors. ${what === 'foodbank' ? 'Opening times vary, so check before you go.' : 'What each point takes is as mapped by volunteers, so check the signs when you get there.'}`}
         </Text>
       )}
     </Screen>

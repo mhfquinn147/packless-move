@@ -115,11 +115,11 @@ object PacklessRecycling {
       .sortedBy { it.miles }.take(12)
   }
 
-  /** PACKLESS Points (partner shops). None are live yet: add each one here when it joins. */
+  /** Reuse Crew Points (partner shops). None are live yet: add each one here when it joins. */
   private val points: List<Triple<String, Double, Double>> = emptyList()
 
   fun findPoints(lat: Double, lon: Double): List<DropOff> =
-    points.map { (name, pLat, pLon) -> DropOff(name, pLat, pLon, listOf("PACKLESS Point"), miles(lat, lon, pLat, pLon)) }.sortedBy { it.miles }
+    points.map { (name, pLat, pLon) -> DropOff(name, pLat, pLon, listOf("Reuse Crew Point"), miles(lat, lon, pLat, pLon)) }.sortedBy { it.miles }
 
 }
 
@@ -127,7 +127,7 @@ object PacklessRecycling {
 enum class NearKind(val title: String, val searching: String, val empty: String, val stopKind: String) {
   RECYCLING("Drop off packaging", "Finding recycling points near you…", "No recycling points mapped within 5 miles.", "recycling"),
   FOOD_BANK("Food banks", "Finding food banks near you…", "No food banks mapped within 10 miles.", "foodbank"),
-  POINT("PACKLESS Points", "Finding PACKLESS Points…", "PACKLESS Points are starting soon.", "point"),
+  POINT("Reuse Crew Points", "Finding Reuse Crew Points…", "Reuse Crew Points are starting soon.", "point"),
   ;
 
   /** Blocking: call off the main thread. */
@@ -172,7 +172,7 @@ class RecyclingScreen(carContext: CarContext, private val kind: NearKind = NearK
         val app = carContext.applicationContext
         val loc = NavigationLocationProvider(liveProviding = FusedNavigationLocationProvider(app), simulatedProvider = SimulatedLocationProvider(warpFactor = 1u))
         val here = withContext(Dispatchers.IO) { withTimeoutOrNull(20_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() } }
-        if (here == null) { message = "Can't find where you are. Check location is on for PACKLESS."; invalidate(); return@launch }
+        if (here == null) { message = "Can't find where you are. Check location is on for Reuse Crew."; invalidate(); return@launch }
         val found = withContext(Dispatchers.IO) { here.toUserLocation().coordinates.let { kind.find(it.lat, it.lng) } }
         list = found
         if (found.isEmpty()) message = kind.empty

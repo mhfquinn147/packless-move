@@ -18,7 +18,7 @@ data class CarStop(
   val doorLon: Double? = null,
   val locker: Int? = null,
 ) {
-  val kindLabel: String get() = when (kind) { "drop" -> "Drop"; "collection" -> "Collection"; "recycling" -> "Packaging drop-off"; "foodbank" -> "Food bank"; "point" -> "PACKLESS Point"; "place" -> "Destination"; else -> "PACKLESS" }
+  val kindLabel: String get() = when (kind) { "drop" -> "Drop"; "collection" -> "Collection"; "recycling" -> "Packaging drop-off"; "foodbank" -> "Food bank"; "point" -> "Reuse Crew Point"; "place" -> "Destination"; else -> "Reuse Crew" }
   val doneLabel: String get() = when (kind) { "drop" -> "Delivered"; "recycling" -> "Dropped off"; else -> "Collected" }
   val parcelWords: String get() = if (parcels == 1) "1 parcel" else "$parcels parcels"
   /** "Locker 7", or "" when not at a locker. */

@@ -62,7 +62,7 @@ export default function Earnings() {
     <Screen>
       <Title>Earnings</Title>
       <View style={{ backgroundColor: fixed.heroBg, borderRadius: 24, padding: space.l, gap: space.xs }}>
-        <Text style={{ color: fixed.heroQuiet, fontSize: 15, fontWeight: '700' }}>PACKLESS earnings</Text>
+        <Text style={{ color: fixed.heroQuiet, fontSize: 15, fontWeight: '700' }}>Reuse Crew earnings</Text>
         <Text style={{ color: fixed.heroAccent, fontSize: 56, fontWeight: '900' }}>{money(0)}</Text>
         <Text style={{ color: fixed.heroText, fontSize: 15 }}>Paid collections start with the pilot.</Text>
       </View>

@@ -1,4 +1,4 @@
-// On-phone storage for the PACKLESS Collect log.
+// On-phone storage for the Reuse Crew Collect log.
 import * as SQLite from 'expo-sqlite';
 import { nextNoteNumber, type CollectEntry } from '@/domain/collect';
 import { newId } from '@/lib/ids';

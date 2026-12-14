@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "PACKLESS",
+    "name": "Reuse Crew",
     "slug": "packless-move",
     "scheme": "packlessmove",
     "version": "0.1.0",
@@ -40,7 +40,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "PACKLESS Move uses your location to find recycling points near you and to drive you to your stops.",
+          "locationWhenInUsePermission": "Reuse Crew uses your location to find recycling points near you and to drive you to your stops.",
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": false
         }
@@ -49,7 +49,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "PACKLESS Move uses the camera to read an address from a parcel label, paperwork or a road sign. The photo stays on your phone.",
+          "cameraPermission": "Reuse Crew uses the camera to read an address from a parcel label, paperwork or a road sign. The photo stays on your phone.",
           "photosPermission": false,
           "microphonePermission": false
         }

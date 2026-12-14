@@ -35,6 +35,7 @@ describe('nearKindFromWords', () => {
     expect(nearKindFromWords('Foodbanks near me')).toBe('foodbank');
     expect(nearKindFromWords('packless point')).toBe('point');
     expect(nearKindFromWords('nearest packless shop')).toBe('point');
+    expect(nearKindFromWords('nearest reuse crew point')).toBe('point');
     expect(nearKindFromWords('recycling centre')).toBe('recycling');
     expect(nearKindFromWords('the tip')).toBe('recycling');
     expect(nearKindFromWords('bottle bank')).toBe('recycling');

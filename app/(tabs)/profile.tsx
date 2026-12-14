@@ -68,7 +68,7 @@ export default function Profile() {
 
       <Panel>
         <Heading>Environmental evidence</Heading>
-        <Body quiet>Packaging avoided and journeys saved will only be shown once real PACKLESS collections give enough evidence. Nothing is estimated from marketing assumptions.</Body>
+        <Body quiet>Packaging avoided and journeys saved will only be shown once real Reuse Crew collections give enough evidence. Nothing is estimated from marketing assumptions.</Body>
       </Panel>
 
       <Heading>Your data</Heading>
