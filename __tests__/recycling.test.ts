@@ -53,6 +53,6 @@ describe('parseFoodBanks', () => {
     ];
     const out = parseFoodBanks(els, 53.29, -2.73);
     expect(out.map(f => f.name)).toEqual(['Town Church', 'Far Food Bank']);
-    expect(out[0].takes).toEqual(['foodbank']);
+    expect(out[0]?.takes).toEqual(['foodbank']);
   });
 });

@@ -29,7 +29,7 @@ export default function Recycling() {
   const params = useLocalSearchParams<{ what?: string }>();
   const navigation = useNavigation();
   const [what, setWhat] = useState<NearKind>(params.what === 'foodbank' || params.what === 'point' ? params.what : 'recycling');
-  const info = KINDS.find(k => k.kind === what) ?? KINDS[0];
+  const info = KINDS.find(k => k.kind === what) ?? KINDS[0]!;
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [filter, setFilter] = useState<Takes | 'all'>('all');
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
