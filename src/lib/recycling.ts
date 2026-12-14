@@ -1,7 +1,7 @@
 // Packaging drop-off points near you, from OpenStreetMap (free, via the public Overpass API).
 // Only the search area (your rounded position and a radius) is sent.
 
-export type Takes = 'bags' | 'cardboard' | 'glass' | 'cans' | 'clothes' | 'centre' | 'foodbank' | 'point';
+export type Takes = 'bags' | 'cardboard' | 'glass' | 'cans' | 'clothes' | 'centre' | 'foodbank' | 'warm' | 'point';
 
 export const TAKES_LABEL: Record<Takes, string> = {
   bags: 'Bags and soft plastics',
@@ -11,6 +11,7 @@ export const TAKES_LABEL: Record<Takes, string> = {
   clothes: 'Clothes',
   centre: 'Recycling centre',
   foodbank: 'Food bank',
+  warm: 'Warm space',
   point: 'Reuse Crew Point',
 };
 
@@ -66,12 +67,13 @@ export function parseDropOffs(body: unknown, lat: number, lon: number): DropOff[
 }
 
 /** What a "near me" search is for. */
-export type NearKind = 'recycling' | 'foodbank' | 'point';
+export type NearKind = 'recycling' | 'foodbank' | 'warm' | 'point';
 
 /** Works out from typed or spoken words whether someone wants a near-me list. */
 export function nearKindFromWords(words: string): NearKind | null {
   const t = words.toLowerCase();
   if (/food ?banks?/.test(t)) return 'foodbank';
+  if (/warm (spaces?|places?|hubs?|banks?)|somewhere warm/.test(t)) return 'warm';
   if (/(packless|reuse crew) (points?|shops?)/.test(t)) return 'point';
   if (/recycl|\btip\b|bottle bank|carrier bag|drop off packaging/.test(t)) return 'recycling';
   return null;
@@ -102,8 +104,8 @@ export async function findDropOffs(lat: number, lon: number, radiusM = 8000): Pr
   return parseDropOffs({ elements: await overpass('["amenity"="recycling"]', lat, lon, radiusM) }, lat, lon);
 }
 
-/** Turns Overpass food bank answers into a sorted list, with duplicates removed. */
-export function parseFoodBanks(els: OsmElement[], lat: number, lon: number): DropOff[] {
+/** Turns Overpass answers for one kind of place into a sorted list, with duplicates removed. */
+export function parsePlaces(els: OsmElement[], lat: number, lon: number, take: Takes, fallback: string): DropOff[] {
   const seen = new Set<string>();
   const out: DropOff[] = [];
   for (const e of els) {
@@ -111,23 +113,33 @@ export function parseFoodBanks(els: OsmElement[], lat: number, lon: number): Dro
     const pLat = e.lat ?? e.center?.lat;
     const pLon = e.lon ?? e.center?.lon;
     if (typeof pLat !== 'number' || typeof pLon !== 'number') continue;
-    const name = t.name || t.operator || 'Food bank';
+    const name = t.name || t.operator || fallback;
     const key = `${name}|${pLat.toFixed(3)}|${pLon.toFixed(3)}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ id: `${e.type}/${e.id}`, name, lat: pLat, lon: pLon, takes: ['foodbank'], miles: Math.round(milesBetween(lat, lon, pLat, pLon) * 10) / 10 });
+    out.push({ id: `${e.type}/${e.id}`, name, lat: pLat, lon: pLon, takes: [take], miles: Math.round(milesBetween(lat, lon, pLat, pLon) * 10) / 10 });
   }
   return out.sort((a, b) => a.miles - b.miles).slice(0, 25);
 }
 
+export const parseFoodBanks = (els: OsmElement[], lat: number, lon: number) => parsePlaces(els, lat, lon, 'foodbank', 'Food bank');
+
+async function findEither(filters: [string, string], lat: number, lon: number, radiusM: number): Promise<OsmElement[]> {
+  const [a, b] = await Promise.allSettled(filters.map(f => overpass(f, lat, lon, radiusM)));
+  if (a!.status === 'rejected' && b!.status === 'rejected') throw a!.reason;
+  return [a!, b!].flatMap(r => (r.status === 'fulfilled' ? r.value : []));
+}
+
 export async function findFoodBanks(lat: number, lon: number, radiusM = 15000): Promise<DropOff[]> {
-  const [a, b] = await Promise.allSettled([
-    overpass('["amenity"="food_bank"]', lat, lon, radiusM),
-    overpass('["social_facility"="food_bank"]', lat, lon, radiusM),
-  ]);
-  if (a.status === 'rejected' && b.status === 'rejected') throw a.reason;
-  const els = [...(a.status === 'fulfilled' ? a.value : []), ...(b.status === 'fulfilled' ? b.value : [])];
-  return parseFoodBanks(els, lat, lon);
+  return parseFoodBanks(await findEither(['["amenity"="food_bank"]', '["social_facility"="food_bank"]'], lat, lon, radiusM), lat, lon);
+}
+
+/**
+ * Libraries and community centres: the places that most often open as warm spaces in winter.
+ * The map doesn't say which ones are running one, so the screen tells people to check first.
+ */
+export async function findWarmSpaces(lat: number, lon: number, radiusM = 8000): Promise<DropOff[]> {
+  return parsePlaces(await findEither(['["amenity"="library"]', '["amenity"="community_centre"]'], lat, lon, radiusM), lat, lon, 'warm', 'Community centre');
 }
 
 /** Reuse Crew Points (partner shops). None are live yet: add each one here when it joins. */
@@ -141,6 +153,7 @@ export function findPoints(lat: number, lon: number): DropOff[] {
 
 export async function findNear(kind: NearKind, lat: number, lon: number): Promise<DropOff[]> {
   if (kind === 'foodbank') return findFoodBanks(lat, lon);
+  if (kind === 'warm') return findWarmSpaces(lat, lon);
   if (kind === 'point') return findPoints(lat, lon);
   return findDropOffs(lat, lon);
 }

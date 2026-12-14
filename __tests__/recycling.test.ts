@@ -1,4 +1,4 @@
-import { parseDropOffs, takesFromTags, nearKindFromWords, parseFoodBanks } from '../src/lib/recycling';
+import { parseDropOffs, takesFromTags, nearKindFromWords, parseFoodBanks, parsePlaces } from '../src/lib/recycling';
 
 describe('takesFromTags', () => {
   it('reads what a point takes', () => {
@@ -33,6 +33,8 @@ describe('nearKindFromWords', () => {
   it('spots food banks, lockers and recycling', () => {
     expect(nearKindFromWords('nearest food bank')).toBe('foodbank');
     expect(nearKindFromWords('Foodbanks near me')).toBe('foodbank');
+    expect(nearKindFromWords('nearest warm space')).toBe('warm');
+    expect(nearKindFromWords('somewhere warm near me')).toBe('warm');
     expect(nearKindFromWords('packless point')).toBe('point');
     expect(nearKindFromWords('nearest packless shop')).toBe('point');
     expect(nearKindFromWords('nearest reuse crew point')).toBe('point');
@@ -55,5 +57,17 @@ describe('parseFoodBanks', () => {
     const out = parseFoodBanks(els, 53.29, -2.73);
     expect(out.map(f => f.name)).toEqual(['Town Church', 'Far Food Bank']);
     expect(out[0]?.takes).toEqual(['foodbank']);
+  });
+});
+
+describe('parsePlaces', () => {
+  it('lists warm spaces nearest first and names unnamed ones', () => {
+    const els = [
+      { type: 'node', id: 1, lat: 53.30, lon: -2.73, tags: { amenity: 'library', name: 'Town Library' } },
+      { type: 'way', id: 2, center: { lat: 53.291, lon: -2.73 }, tags: { amenity: 'community_centre' } },
+    ];
+    const out = parsePlaces(els, 53.29, -2.73, 'warm', 'Community centre');
+    expect(out.map(p => p.name)).toEqual(['Community centre', 'Town Library']);
+    expect(out[0]?.takes).toEqual(['warm']);
   });
 });

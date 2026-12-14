@@ -115,6 +115,22 @@ object PacklessRecycling {
       .sortedBy { it.miles }.take(12)
   }
 
+  /** Libraries and community centres, the places that most often open as warm spaces in winter. Blocking. */
+  fun findWarmSpaces(lat: Double, lon: Double, radiusM: Int = 8000): List<DropOff> {
+    fun one(filter: String) = runCatching {
+      nearby(lat, lon, radiusM, filter) { t, pLat, pLon ->
+        val name = t.optString("name").ifBlank { t.optString("operator").ifBlank { "Community centre" } }
+        DropOff(name, pLat, pLon, listOf("Warm space"), miles(lat, lon, pLat, pLon))
+      }
+    }
+    val a = one("[\"amenity\"=\"library\"]")
+    val b = one("[\"amenity\"=\"community_centre\"]")
+    if (a.isFailure && b.isFailure) throw IllegalStateException("No answer from the map")
+    return (a.getOrDefault(emptyList()) + b.getOrDefault(emptyList()))
+      .distinctBy { "${it.name}|${Math.round(it.lat * 1000)}|${Math.round(it.lon * 1000)}" }
+      .sortedBy { it.miles }.take(12)
+  }
+
   /** Reuse Crew Points (partner shops). None are live yet: add each one here when it joins. */
   private val points: List<Triple<String, Double, Double>> = emptyList()
 
@@ -127,6 +143,7 @@ object PacklessRecycling {
 enum class NearKind(val title: String, val searching: String, val empty: String, val stopKind: String) {
   RECYCLING("Drop off packaging", "Finding recycling points near you…", "No recycling points mapped within 5 miles.", "recycling"),
   FOOD_BANK("Food banks", "Finding food banks near you…", "No food banks mapped within 10 miles.", "foodbank"),
+  WARM("Warm spaces", "Finding libraries and community centres…", "No libraries or community centres mapped within 5 miles.", "warm"),
   POINT("Reuse Crew Points", "Finding Reuse Crew Points…", "Reuse Crew Points are starting soon.", "point"),
   ;
 
@@ -134,6 +151,7 @@ enum class NearKind(val title: String, val searching: String, val empty: String,
   fun find(lat: Double, lon: Double): List<DropOff> = when (this) {
     RECYCLING -> PacklessRecycling.find(lat, lon)
     FOOD_BANK -> PacklessRecycling.findFoodBanks(lat, lon)
+    WARM -> PacklessRecycling.findWarmSpaces(lat, lon)
     POINT -> PacklessRecycling.findPoints(lat, lon)
   }
 }
@@ -145,6 +163,7 @@ class NearMeScreen(carContext: CarContext) : Screen(carContext) {
     listOf(
       NearKind.RECYCLING to "Recycling points and centres",
       NearKind.FOOD_BANK to "Donate food, check times before you go",
+      NearKind.WARM to "Libraries and community centres, check times",
       NearKind.POINT to "Local shops that pass packaging on",
     ).forEach { (k, sub) ->
       rows.addItem(Row.Builder().setTitle(k.title).addText(sub).setBrowsable(true).setOnClickListener { screenManager.push(RecyclingScreen(carContext, k)) }.build())

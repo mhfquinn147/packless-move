@@ -35,6 +35,7 @@ import org.json.JSONObject
  *  - "next stop", "next drop" → the next stop on today's run
  *  - "recycling", "tip", "recycling centre" → the nearest packaging drop-off point
  *  - "food bank" → the nearest food bank
+ *  - "warm space" → the nearest library or community centre
  *  - "Reuse Crew Point", "Reuse Crew shop" → the nearest Reuse Crew Point
  *  - anything else ("cheapest diesel", "nearest toilet", "Tesco Helsby", a postcode) → WhichDoor's
  *    place search, which knows doors, stop points and Fuel Finder prices (same owner)
@@ -64,6 +65,7 @@ object PacklessAsk {
   fun isNextStop(t: String) = Regex("^(my |the )?next (stop|drop|collection|job)$").matches(t)
   fun isRecycling(t: String) = Regex("(recycling|recycle|tip\\b|bottle bank|carrier bag)").containsMatchIn(t)
   fun isFoodBank(t: String) = Regex("food ?banks?").containsMatchIn(t)
+  fun isWarmSpace(t: String) = Regex("warm (spaces?|places?|hubs?|banks?)|somewhere warm").containsMatchIn(t)
   fun isLocker(t: String) = Regex("(packless|reuse crew) (points?|shops?)").containsMatchIn(t)
 
   data class Found(val name: String, val address: String, val lat: Double, val lon: Double, val door: String?)
@@ -139,6 +141,15 @@ class AskScreen(carContext: CarContext, private val words: String?, private val 
           else go(
             CarStop("foodbank:${d.lat},${d.lon}", "foodbank", d.name, "Food bank", d.lat, d.lon, 0),
             "Nearest food bank: ${d.name}, ${d.miles} miles. Opening times vary, so check before you go.",
+          )
+          return@launch
+        }
+        if (PacklessAsk.isWarmSpace(t)) {
+          val d = withContext(Dispatchers.IO) { PacklessRecycling.findWarmSpaces(here.lat, here.lng) }.firstOrNull()
+          if (d == null) fail("No libraries or community centres mapped within 5 miles.")
+          else go(
+            CarStop("warm:${d.lat},${d.lon}", "warm", d.name, "Warm space", d.lat, d.lon, 0),
+            "Nearest library or community centre: ${d.name}, ${d.miles} miles. Not all run a warm space, so check times before you go.",
           )
           return@launch
         }
