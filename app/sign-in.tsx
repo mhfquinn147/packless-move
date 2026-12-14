@@ -7,7 +7,7 @@ export default function SignIn() {
   const connected = backendConfigured();
   return (
     <Screen>
-      <Title>PACKLESS Move</Title>
+      <Title>PACKLESS</Title>
       <Body>Already going there? Take something with you.</Body>
       {connected ? (
         <Banner>Driver sign-in will appear here once PACKLESS driver accounts are switched on.</Banner>

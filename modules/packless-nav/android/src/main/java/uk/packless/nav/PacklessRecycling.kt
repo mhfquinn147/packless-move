@@ -172,7 +172,7 @@ class RecyclingScreen(carContext: CarContext, private val kind: NearKind = NearK
         val app = carContext.applicationContext
         val loc = NavigationLocationProvider(liveProviding = FusedNavigationLocationProvider(app), simulatedProvider = SimulatedLocationProvider(warpFactor = 1u))
         val here = withContext(Dispatchers.IO) { withTimeoutOrNull(20_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() } }
-        if (here == null) { message = "Can't find where you are. Check location is on for PACKLESS Move."; invalidate(); return@launch }
+        if (here == null) { message = "Can't find where you are. Check location is on for PACKLESS."; invalidate(); return@launch }
         val found = withContext(Dispatchers.IO) { here.toUserLocation().coordinates.let { kind.find(it.lat, it.lng) } }
         list = found
         if (found.isEmpty()) message = kind.empty

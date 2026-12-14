@@ -132,7 +132,7 @@ class AskScreen(carContext: CarContext, private val words: String?, private val 
         val app = carContext.applicationContext
         val loc = NavigationLocationProvider(liveProviding = FusedNavigationLocationProvider(app), simulatedProvider = SimulatedLocationProvider(warpFactor = 1u))
         val here = withContext(Dispatchers.IO) { withTimeoutOrNull(15_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() } }?.toUserLocation()?.coordinates
-        if (here == null) { fail("Can't find where you are. Check location is on for PACKLESS Move."); return@launch }
+        if (here == null) { fail("Can't find where you are. Check location is on for PACKLESS."); return@launch }
         if (PacklessAsk.isFoodBank(t)) {
           val d = withContext(Dispatchers.IO) { PacklessRecycling.findFoodBanks(here.lat, here.lng) }.firstOrNull()
           if (d == null) fail("No food banks mapped within 10 miles.")
@@ -172,7 +172,7 @@ class AskScreen(carContext: CarContext, private val words: String?, private val 
 
   override fun onGetTemplate(): Template =
     MessageTemplate.Builder(message)
-      .setTitle("PACKLESS Move")
+      .setTitle("PACKLESS")
       .setHeaderAction(Action.BACK)
       .build()
 }

@@ -269,7 +269,7 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
     scope.launch {
       try {
         val here = withContext(Dispatchers.IO) { withTimeoutOrNull(20_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() } }
-        if (here == null) { fail("Can't find where you are. Check location is on for PACKLESS Move."); return@launch }
+        if (here == null) { fail("Can't find where you are. Check location is on for PACKLESS."); return@launch }
         val dest = GeographicCoordinate(stop.lat ?: 0.0, stop.lon ?: 0.0)
         val stopPoint = try {
           createWaypointWithValhallaProperties(dest, WaypointKind.BREAK, ValhallaWaypointProperties(preferredSide = ValhallaWaypointPreferredSide.SAME))
