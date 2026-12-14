@@ -238,7 +238,7 @@ export default function Run() {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: t.text, fontSize: 18, fontWeight: '800' }}>Near me</Text>
-          <Text style={{ color: t.quiet, fontSize: 14 }}>Recycling, food banks and Reuse Crew Points</Text>
+          <Text style={{ color: t.quiet, fontSize: 14 }}>Recycling, food banks, warm spaces and Reuse Crew Points</Text>
         </View>
         <Ionicons name="chevron-forward" size={22} color={t.quiet} />
       </Pressable>
