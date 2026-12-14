@@ -17,7 +17,8 @@
 | --- | --- | --- |
 | Does the app collect or share user data? | Journey records stay on the device | Stored on the phone in SQLite; nothing is sent to PACKLESS. |
 | Location | Used while navigating, not stored | The in-app sat nav uses precise location in the foreground (a location foreground service keeps it going if the screen locks). The start point and destination are sent to our routing server to plan the route. |
-| Location for recycling points | Sent to find drop-off points | When you open "Drop off packaging", your position rounded to about 100 m is sent to the public OpenStreetMap Overpass service to find recycling points within 5 miles. Nothing is stored. |
+| Location for Near me | Sent to find places | When you open "Near me" (recycling points or food banks), your position rounded to about 100 m is sent to the public OpenStreetMap Overpass service to find places within 10 miles. Nothing is stored. |
+| Collect log | Stays on the device | Collections you log (business name, what, how much, where it went) are stored on the phone only. They leave the phone only if you tap Share. |
 | Route line while navigating | Sent to check traffic, roadworks and weather | While our sat nav is driving, the route line and the stop's position (rounded to about 1 km) are sent to the WhichDoor server (same owner) every 5 minutes to fetch National Highways incidents, Street Manager roadworks, flood warnings and the forecast. Nothing is stored. |
 | Search words | Sent to look up a place | The words typed into "Address or postcode" are sent to look the place up: postcodes.io (UK postcodes), Photon by komoot (OpenStreetMap addresses) and the WhichDoor place search (same owner). Nothing else is sent with them. |
 | Photos | Not collected | No camera use in Phase 1 |

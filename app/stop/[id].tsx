@@ -78,6 +78,7 @@ export default function StopDetail() {
       ) : (
         <Button label="Put back on the run" kind="secondary" onPress={() => void mark('todo')} />
       )}
+      <Button label="Log packaging collected" kind="secondary" onPress={() => router.push({ pathname: '/collect/new', params: { business: stop.name, address: stop.address ?? '' } })} />
       <Button label="Remove stop" kind="danger" onPress={remove} />
     </Screen>
   );

@@ -26,7 +26,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: icon('today-outline') }} />
       <Tabs.Screen name="journey" options={{ title: 'Journeys', tabBarIcon: icon('navigate-outline') }} />
-      <Tabs.Screen name="collections" options={{ title: 'Collections', tabBarIcon: icon('cube-outline') }} />
+      <Tabs.Screen name="collections" options={{ title: 'Collect', tabBarIcon: icon('repeat-outline') }} />
       <Tabs.Screen name="earnings" options={{ title: 'Earnings', tabBarIcon: icon('cash-outline') }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-outline') }} />
     </Tabs>

@@ -1,71 +1,81 @@
+// PACKLESS Collect: one big button to log a collection, this month at a glance, and the log to share.
 import { useCallback, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Share, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
-import * as Speech from 'expo-speech';
-import { money, spokenSummary } from '@/domain/calc';
-import type { Opportunity } from '@/domain/types';
-import { demoOpportunities } from '@/data/demoOpportunities';
-import { Screen, Title } from '@/ui/components';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { MATERIAL_LABEL, AMOUNT_LABEL, monthKey, summarise, toCsv, type CollectEntry } from '@/domain/collect';
+import { deleteCollection, listCollections } from '@/data/collect';
+import { BigButton, Hero, HeroTitle, Screen, Stat } from '@/ui/components';
 import { fixed, space, useTheme } from '@/ui/theme';
 
-type IconName = keyof typeof Ionicons.glyphMap;
-
-function Chip({ icon, text }: { icon: IconName; text: string }) {
+export default function Collect() {
   const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: t.dark ? '#3A423F' : '#EEF0EA' }}>
-      <Ionicons name={icon} size={16} color={t.text} />
-      <Text style={{ color: t.text, fontSize: 15, fontWeight: '800' }}>{text}</Text>
-    </View>
-  );
-}
+  const router = useRouter();
+  const [all, setAll] = useState<CollectEntry[]>([]);
+  const load = useCallback(() => { listCollections().then(setAll).catch(() => undefined); }, []);
+  useFocusEffect(load);
 
-export default function Collections() {
-  const t = useTheme();
-  const [list, setList] = useState<Opportunity[]>([]);
-  useFocusEffect(useCallback(() => { demoOpportunities.list().then(setList).catch(() => undefined); }, []));
+  const thisMonth = monthKey(new Date().toISOString());
+  const month = all.filter(e => monthKey(e.at) === thisMonth);
+  const s = summarise(month);
+  const monthName = new Date().toLocaleDateString('en-GB', { month: 'long' });
+
+  function share() {
+    if (month.length === 0) return;
+    void Share.share({ title: `PACKLESS Collect log, ${monthName}`, message: toCsv(month) });
+  }
+
+  function remove(e: CollectEntry) {
+    Alert.alert('Delete this entry?', `${e.note}, ${e.business}`, [
+      { text: 'Keep', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => void deleteCollection(e.id).then(load) },
+    ]);
+  }
 
   return (
     <Screen>
-      <Title>Collections</Title>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s, padding: space.m, borderRadius: 18, backgroundColor: fixed.heroBg }}>
-        <Ionicons name="leaf" size={22} color={fixed.packless} />
-        <Text style={{ flex: 1, color: fixed.heroText, fontSize: 15, fontWeight: '700' }}>
-          Examples only. Real PACKLESS collections will fit the route you're already driving, shown when you're parked.
-        </Text>
-      </View>
-      {list.map(o => (
-        <View key={o.id} style={{ borderRadius: 22, overflow: 'hidden', backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
-          <View style={{ backgroundColor: fixed.heroBg, padding: space.m, flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: fixed.collection, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="return-down-back" size={28} color={fixed.heroBg} />
+      <Hero>
+        <HeroTitle sub={`${monthName}: packaging collected from businesses`}>Collect</HeroTitle>
+        <View style={{ flexDirection: 'row', gap: space.m }}>
+          <Stat value={String(s.collections)} label="collections" />
+          <Stat value={String(s.reusedBags)} label="bags reused" />
+          <Stat value={String(s.recycledBags)} label="bags recycled" />
+        </View>
+      </Hero>
+
+      <BigButton label="Log a collection" onPress={() => router.push('/collect/new')} />
+
+      <Pressable
+        accessibilityRole="button"
+        disabled={month.length === 0}
+        onPress={share}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, minHeight: 56, borderRadius: 16, borderWidth: 2, borderColor: t.line, opacity: month.length === 0 ? 0.5 : pressed ? 0.8 : 1 })}
+      >
+        <Ionicons name="share-outline" size={22} color={t.text} />
+        <Text style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>Share {monthName}'s log</Text>
+      </Pressable>
+
+      {all.length === 0 ? (
+        <Text style={{ color: t.quiet, fontSize: 15 }}>Nothing logged yet. Tap "Log a collection" when you pick up packaging from a business.</Text>
+      ) : (
+        all.slice(0, 30).map(e => (
+          <Pressable key={e.id} onLongPress={() => remove(e)} accessibilityHint="Long press to delete" style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 18, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: fixed.heroBg, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={e.outcome === 'reused' ? 'repeat' : 'leaf'} size={22} color={fixed.drop} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ color: fixed.heroQuiet, fontSize: 13, fontWeight: '800', letterSpacing: 0.5 }}>EXAMPLE</Text>
-              <Text numberOfLines={2} style={{ color: fixed.heroText, fontSize: 19, fontWeight: '900' }}>{o.summary}</Text>
+              <Text numberOfLines={1} style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>{e.business}</Text>
+              <Text numberOfLines={1} style={{ color: t.quiet, fontSize: 14 }}>
+                {e.materials.map(m => MATERIAL_LABEL[m]).join(', ')} · {AMOUNT_LABEL[e.amount]} · {e.wentTo}
+              </Text>
             </View>
-            <Text style={{ color: fixed.heroAccent, fontSize: 30, fontWeight: '900' }}>{money(o.paymentPence)}</Text>
-          </View>
-          <View style={{ padding: space.m, gap: space.m }}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
-              <Chip icon="git-branch-outline" text={`+${o.extraMiles} mi`} />
-              <Chip icon="time-outline" text={`+${o.extraMinutes} min`} />
-              <Chip icon="alarm-outline" text={o.collectBy} />
-              <Chip icon="barbell-outline" text={`${o.weightKg} kg`} />
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={{ color: t.text, fontSize: 13, fontWeight: '800' }}>{e.note}</Text>
+              <Text style={{ color: t.quiet, fontSize: 13 }}>{new Date(e.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</Text>
             </View>
-            <Text style={{ color: t.quiet, fontSize: 14 }}>{o.handling}</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => Speech.speak(spokenSummary(o.products, 'example returns', o.extraMiles, o.paymentPence), { language: 'en-GB' })}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, minHeight: 52, borderRadius: 14, borderWidth: 2, borderColor: t.line, opacity: pressed ? 0.8 : 1 })}
-            >
-              <Ionicons name="volume-high" size={20} color={t.text} />
-              <Text style={{ color: t.text, fontSize: 16, fontWeight: '800' }}>Hear how it sounds in the van</Text>
-            </Pressable>
-          </View>
-        </View>
-      ))}
+          </Pressable>
+        ))
+      )}
     </Screen>
   );
 }
