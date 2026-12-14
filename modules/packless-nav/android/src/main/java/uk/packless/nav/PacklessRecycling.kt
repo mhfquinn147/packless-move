@@ -60,11 +60,11 @@ object PacklessRecycling {
     return Math.round(hypot((bLon - aLon) * k, (bLat - aLat) * 69.05) * 10) / 10.0
   }
 
-  /** Blocking: call off the main thread. */
-  fun find(lat: Double, lon: Double, radiusM: Int = 8000): List<DropOff> {
+  /** Runs an Overpass search for [filter] (e.g. `["amenity"="recycling"]`) around a rounded position. Blocking. */
+  private fun nearby(lat: Double, lon: Double, radiusM: Int, filter: String, toPlace: (JSONObject, Double, Double) -> DropOff?): List<DropOff> {
     val la = String.format(Locale.UK, "%.3f", lat)
     val lo = String.format(Locale.UK, "%.3f", lon)
-    val q = "[out:json][timeout:15];(node[\"amenity\"=\"recycling\"](around:$radiusM,$la,$lo);way[\"amenity\"=\"recycling\"](around:$radiusM,$la,$lo););out center 80;"
+    val q = "[out:json][timeout:15];(node$filter(around:$radiusM,$la,$lo);way$filter(around:$radiusM,$la,$lo););out center 80;"
     for (m in mirrors) {
       try {
         val req = Request.Builder().url("$m?data=" + URLEncoder.encode(q, "UTF-8")).header("User-Agent", "PACKLESS-Move").build()
@@ -73,19 +73,12 @@ object PacklessRecycling {
           val els = JSONObject(res.body?.string() ?: return@use).optJSONArray("elements") ?: return@use
           val out = (0 until els.length()).mapNotNull { i ->
             val e = els.optJSONObject(i) ?: return@mapNotNull null
-            val t = e.optJSONObject("tags") ?: JSONObject()
             val c = e.optJSONObject("center")
             val pLat = if (e.has("lat")) e.optDouble("lat") else c?.optDouble("lat") ?: return@mapNotNull null
             val pLon = if (e.has("lon")) e.optDouble("lon") else c?.optDouble("lon") ?: return@mapNotNull null
-            val tk = takes(t)
-            if (tk.isEmpty()) return@mapNotNull null
-            val name = t.optString("name").ifBlank {
-              t.optString("operator").takeIf { it.isNotBlank() }?.let { "$it recycling" }
-                ?: if ("Recycling centre" in tk) "Recycling centre" else "Recycling point"
-            }
-            DropOff(name, pLat, pLon, tk, miles(lat, lon, pLat, pLon))
+            toPlace(e.optJSONObject("tags") ?: JSONObject(), pLat, pLon)
           }
-          return out.sortedBy { it.miles }.take(12)
+          return out.distinctBy { "${it.name}|${Math.round(it.lat * 1000)}|${Math.round(it.lon * 1000)}" }.sortedBy { it.miles }.take(12)
         }
       } catch (e: Exception) {
         Log.w("PacklessRecycling", "Overpass mirror failed", e)
@@ -93,13 +86,78 @@ object PacklessRecycling {
     }
     throw IllegalStateException("No answer from the map")
   }
+
+  /** Packaging drop-off points. Blocking: call off the main thread. */
+  fun find(lat: Double, lon: Double, radiusM: Int = 8000): List<DropOff> =
+    nearby(lat, lon, radiusM, "[\"amenity\"=\"recycling\"]") { t, pLat, pLon ->
+      val tk = takes(t)
+      if (tk.isEmpty()) return@nearby null
+      val name = t.optString("name").ifBlank {
+        t.optString("operator").takeIf { it.isNotBlank() }?.let { "$it recycling" }
+          ?: if ("Recycling centre" in tk) "Recycling centre" else "Recycling point"
+      }
+      DropOff(name, pLat, pLon, tk, miles(lat, lon, pLat, pLon))
+    }
+
+  /** Food banks (OpenStreetMap amenity=food_bank or social_facility=food_bank). Blocking. */
+  fun findFoodBanks(lat: Double, lon: Double, radiusM: Int = 15000): List<DropOff> {
+    fun one(filter: String) = runCatching {
+      nearby(lat, lon, radiusM, filter) { t, pLat, pLon ->
+        val name = t.optString("name").ifBlank { t.optString("operator").ifBlank { "Food bank" } }
+        DropOff(name, pLat, pLon, listOf("Food bank"), miles(lat, lon, pLat, pLon))
+      }
+    }
+    val a = one("[\"amenity\"=\"food_bank\"]")
+    val b = one("[\"social_facility\"=\"food_bank\"]")
+    if (a.isFailure && b.isFailure) throw IllegalStateException("No answer from the map")
+    return (a.getOrDefault(emptyList()) + b.getOrDefault(emptyList()))
+      .distinctBy { "${it.name}|${Math.round(it.lat * 1000)}|${Math.round(it.lon * 1000)}" }
+      .sortedBy { it.miles }.take(12)
+  }
+
+  /** PACKLESS Points (our lockers). None are live yet: add each one here when it goes on a wall. */
+  private val points: List<Triple<String, Double, Double>> = emptyList()
+
+  fun findPoints(lat: Double, lon: Double): List<DropOff> =
+    points.map { (name, pLat, pLon) -> DropOff(name, pLat, pLon, listOf("PACKLESS Point"), miles(lat, lon, pLat, pLon)) }.sortedBy { it.miles }
+
 }
 
-/** Car screen: packaging drop-off points near you, nearest first. Tap one to drive there. */
-class RecyclingScreen(carContext: CarContext) : Screen(carContext) {
+/** What a "near me" list is looking for. */
+enum class NearKind(val title: String, val searching: String, val empty: String, val stopKind: String) {
+  RECYCLING("Drop off packaging", "Finding recycling points near you…", "No recycling points mapped within 5 miles.", "recycling"),
+  FOOD_BANK("Food banks", "Finding food banks near you…", "No food banks mapped within 10 miles.", "foodbank"),
+  POINT("PACKLESS Points", "Finding PACKLESS Points…", "PACKLESS Points open soon.", "point"),
+  ;
+
+  /** Blocking: call off the main thread. */
+  fun find(lat: Double, lon: Double): List<DropOff> = when (this) {
+    RECYCLING -> PacklessRecycling.find(lat, lon)
+    FOOD_BANK -> PacklessRecycling.findFoodBanks(lat, lon)
+    POINT -> PacklessRecycling.findPoints(lat, lon)
+  }
+}
+
+/** Car screen: pick what to find near you. */
+class NearMeScreen(carContext: CarContext) : Screen(carContext) {
+  override fun onGetTemplate(): Template {
+    val rows = ItemList.Builder()
+    listOf(
+      NearKind.RECYCLING to "Recycling points and centres",
+      NearKind.FOOD_BANK to "Donate food, check times before you go",
+      NearKind.POINT to "Our lockers: give, swap and collect",
+    ).forEach { (k, sub) ->
+      rows.addItem(Row.Builder().setTitle(k.title).addText(sub).setBrowsable(true).setOnClickListener { screenManager.push(RecyclingScreen(carContext, k)) }.build())
+    }
+    return ListTemplate.Builder().setTitle("Near me").setHeaderAction(Action.BACK).setSingleList(rows.build()).build()
+  }
+}
+
+/** Car screen: places near you of one [kind], nearest first. Tap one to drive there. */
+class RecyclingScreen(carContext: CarContext, private val kind: NearKind = NearKind.RECYCLING) : Screen(carContext) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   private var list: List<DropOff>? = null
-  private var message = "Finding recycling points near you…"
+  private var message = kind.searching
 
   init {
     lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -115,11 +173,11 @@ class RecyclingScreen(carContext: CarContext) : Screen(carContext) {
         val loc = NavigationLocationProvider(liveProviding = FusedNavigationLocationProvider(app), simulatedProvider = SimulatedLocationProvider(warpFactor = 1u))
         val here = withContext(Dispatchers.IO) { withTimeoutOrNull(20_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() } }
         if (here == null) { message = "Can't find where you are. Check location is on for PACKLESS Move."; invalidate(); return@launch }
-        val found = withContext(Dispatchers.IO) { here.toUserLocation().coordinates.let { PacklessRecycling.find(it.lat, it.lng) } }
+        val found = withContext(Dispatchers.IO) { here.toUserLocation().coordinates.let { kind.find(it.lat, it.lng) } }
         list = found
-        if (found.isEmpty()) message = "No recycling points mapped within 5 miles."
+        if (found.isEmpty()) message = kind.empty
       } catch (e: Exception) {
-        Log.w(PacklessCarAppService.TAG, "Recycling search failed", e)
+        Log.w(PacklessCarAppService.TAG, "Near-me search failed", e)
         message = "Couldn't reach the map right now."
       }
       invalidate()
@@ -128,7 +186,7 @@ class RecyclingScreen(carContext: CarContext) : Screen(carContext) {
 
   override fun onGetTemplate(): Template {
     val items = list
-    val builder = ListTemplate.Builder().setTitle("Drop off packaging").setHeaderAction(Action.BACK)
+    val builder = ListTemplate.Builder().setTitle(kind.title).setHeaderAction(Action.BACK)
     if (items == null) return builder.setLoading(true).build()
     val rows = ItemList.Builder().setNoItemsMessage(message)
     items.take(6).forEach { d ->
@@ -148,7 +206,7 @@ class RecyclingScreen(carContext: CarContext) : Screen(carContext) {
       CarToast.makeText(carContext, "Sat nav isn't set up in this build yet", CarToast.LENGTH_LONG).show()
       return
     }
-    val stop = CarStop(id = "recycling:${d.lat},${d.lon}", kind = "recycling", name = d.name, address = d.takes.joinToString(", "), lat = d.lat, lon = d.lon, parcels = 0)
+    val stop = CarStop(id = "${kind.stopKind}:${d.lat},${d.lon}", kind = kind.stopKind, name = d.name, address = d.takes.joinToString(", "), lat = d.lat, lon = d.lon, parcels = 0)
     screenManager.push(DriveScreen(carContext, stop))
   }
 }

@@ -1,7 +1,7 @@
 // Packaging drop-off points near you, from OpenStreetMap (free, via the public Overpass API).
 // Only the search area (your rounded position and a radius) is sent.
 
-export type Takes = 'bags' | 'cardboard' | 'glass' | 'cans' | 'clothes' | 'centre';
+export type Takes = 'bags' | 'cardboard' | 'glass' | 'cans' | 'clothes' | 'centre' | 'foodbank' | 'point';
 
 export const TAKES_LABEL: Record<Takes, string> = {
   bags: 'Bags and soft plastics',
@@ -10,6 +10,8 @@ export const TAKES_LABEL: Record<Takes, string> = {
   cans: 'Cans',
   clothes: 'Clothes',
   centre: 'Recycling centre',
+  foodbank: 'Food bank',
+  point: 'PACKLESS Point',
 };
 
 export interface DropOff {
@@ -25,7 +27,7 @@ export interface DropOff {
 const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 
 type Tags = Record<string, string | undefined>;
-interface OsmElement { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Tags }
+export interface OsmElement { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Tags }
 
 const yes = (t: Tags, ...keys: string[]) => keys.some(k => t[`recycling:${k}`] === 'yes');
 
@@ -63,10 +65,22 @@ export function parseDropOffs(body: unknown, lat: number, lon: number): DropOff[
   return out.sort((a, b) => a.miles - b.miles).slice(0, 25);
 }
 
-export async function findDropOffs(lat: number, lon: number, radiusM = 8000): Promise<DropOff[]> {
+/** What a "near me" search is for. */
+export type NearKind = 'recycling' | 'foodbank' | 'point';
+
+/** Works out from typed or spoken words whether someone wants a near-me list. */
+export function nearKindFromWords(words: string): NearKind | null {
+  const t = words.toLowerCase();
+  if (/food ?banks?/.test(t)) return 'foodbank';
+  if (/\blockers?\b|packless points?/.test(t)) return 'point';
+  if (/recycl|\btip\b|bottle bank|carrier bag|drop off packaging/.test(t)) return 'recycling';
+  return null;
+}
+
+async function overpass(filter: string, lat: number, lon: number, radiusM: number): Promise<OsmElement[]> {
   const la = lat.toFixed(3);
   const lo = lon.toFixed(3);
-  const q = `[out:json][timeout:15];(node["amenity"="recycling"](around:${radiusM},${la},${lo});way["amenity"="recycling"](around:${radiusM},${la},${lo}););out center 80;`;
+  const q = `[out:json][timeout:15];(node${filter}(around:${radiusM},${la},${lo});way${filter}(around:${radiusM},${la},${lo}););out center 80;`;
   let lastError: unknown = null;
   for (const m of MIRRORS) {
     const ctrl = new AbortController();
@@ -74,7 +88,7 @@ export async function findDropOffs(lat: number, lon: number, radiusM = 8000): Pr
     try {
       const res = await fetch(`${m}?data=${encodeURIComponent(q)}`, { signal: ctrl.signal });
       if (!res.ok) { lastError = new Error(`HTTP ${res.status}`); continue; }
-      return parseDropOffs(await res.json(), lat, lon);
+      return ((await res.json()) as { elements?: OsmElement[] }).elements ?? [];
     } catch (e) {
       lastError = e;
     } finally {
@@ -82,4 +96,51 @@ export async function findDropOffs(lat: number, lon: number, radiusM = 8000): Pr
     }
   }
   throw lastError ?? new Error('No answer');
+}
+
+export async function findDropOffs(lat: number, lon: number, radiusM = 8000): Promise<DropOff[]> {
+  return parseDropOffs({ elements: await overpass('["amenity"="recycling"]', lat, lon, radiusM) }, lat, lon);
+}
+
+/** Turns Overpass food bank answers into a sorted list, with duplicates removed. */
+export function parseFoodBanks(els: OsmElement[], lat: number, lon: number): DropOff[] {
+  const seen = new Set<string>();
+  const out: DropOff[] = [];
+  for (const e of els) {
+    const t = e.tags ?? {};
+    const pLat = e.lat ?? e.center?.lat;
+    const pLon = e.lon ?? e.center?.lon;
+    if (typeof pLat !== 'number' || typeof pLon !== 'number') continue;
+    const name = t.name || t.operator || 'Food bank';
+    const key = `${name}|${pLat.toFixed(3)}|${pLon.toFixed(3)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ id: `${e.type}/${e.id}`, name, lat: pLat, lon: pLon, takes: ['foodbank'], miles: Math.round(milesBetween(lat, lon, pLat, pLon) * 10) / 10 });
+  }
+  return out.sort((a, b) => a.miles - b.miles).slice(0, 25);
+}
+
+export async function findFoodBanks(lat: number, lon: number, radiusM = 15000): Promise<DropOff[]> {
+  const [a, b] = await Promise.allSettled([
+    overpass('["amenity"="food_bank"]', lat, lon, radiusM),
+    overpass('["social_facility"="food_bank"]', lat, lon, radiusM),
+  ]);
+  if (a.status === 'rejected' && b.status === 'rejected') throw a.reason;
+  const els = [...(a.status === 'fulfilled' ? a.value : []), ...(b.status === 'fulfilled' ? b.value : [])];
+  return parseFoodBanks(els, lat, lon);
+}
+
+/** PACKLESS Points (our lockers). None are live yet: add each one here when it goes on a wall. */
+export const PACKLESS_POINTS: { name: string; lat: number; lon: number }[] = [];
+
+export function findPoints(lat: number, lon: number): DropOff[] {
+  return PACKLESS_POINTS
+    .map(p => ({ id: `point/${p.name}`, name: p.name, lat: p.lat, lon: p.lon, takes: ['point' as Takes], miles: Math.round(milesBetween(lat, lon, p.lat, p.lon) * 10) / 10 }))
+    .sort((a, b) => a.miles - b.miles);
+}
+
+export async function findNear(kind: NearKind, lat: number, lon: number): Promise<DropOff[]> {
+  if (kind === 'foodbank') return findFoodBanks(lat, lon);
+  if (kind === 'point') return findPoints(lat, lon);
+  return findDropOffs(lat, lon);
 }

@@ -18,7 +18,7 @@ data class CarStop(
   val doorLon: Double? = null,
   val locker: Int? = null,
 ) {
-  val kindLabel: String get() = when (kind) { "drop" -> "Drop"; "collection" -> "Collection"; "recycling" -> "Packaging drop-off"; "place" -> "Destination"; else -> "PACKLESS" }
+  val kindLabel: String get() = when (kind) { "drop" -> "Drop"; "collection" -> "Collection"; "recycling" -> "Packaging drop-off"; "foodbank" -> "Food bank"; "point" -> "PACKLESS Point"; "place" -> "Destination"; else -> "PACKLESS" }
   val doneLabel: String get() = when (kind) { "drop" -> "Delivered"; "recycling" -> "Dropped off"; else -> "Collected" }
   val parcelWords: String get() = if (parcels == 1) "1 parcel" else "$parcels parcels"
   /** "Locker 7", or "" when not at a locker. */
@@ -27,7 +27,7 @@ data class CarStop(
   val doorPoint: uniffi.ferrostar.GeographicCoordinate? get() =
     if (doorLat != null && doorLon != null && !(doorLat == 0.0 && doorLon == 0.0)) uniffi.ferrostar.GeographicCoordinate(doorLat, doorLon) else null
   /** A recycling point, not part of the run: nothing to tick off. */
-  val isDropOff: Boolean get() = kind == "recycling" || kind == "place"
+  val isDropOff: Boolean get() = kind in setOf("recycling", "foodbank", "point", "place")
 }
 
 /**

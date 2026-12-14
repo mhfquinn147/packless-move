@@ -8,6 +8,7 @@ import { addStop } from '@/data/run';
 import { repo } from '@/data/store';
 import { here } from '@/lib/here';
 import { searchPlaces, type Near, type Place } from '@/lib/places';
+import { nearKindFromWords } from '@/lib/recycling';
 import { navigateTo } from '@/lib/satnav';
 import { addressFromLines } from '@/lib/scan';
 import { readText } from '../../modules/packless-nav';
@@ -53,6 +54,8 @@ export default function AddStop() {
 
   async function find(text = query) {
     if (!text.trim()) return;
+    const nearKind = goMode ? nearKindFromWords(text) : null;
+    if (nearKind) { router.push(`/recycling?what=${nearKind}`); return; }
     setSearching(true);
     setChosen(null);
     try {

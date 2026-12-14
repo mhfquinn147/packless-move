@@ -179,7 +179,7 @@ class RunScreen(carContext: CarContext) : Screen(carContext) {
       .setSingleList(list.build())
       .setActionStrip(
         ActionStrip.Builder()
-          .addAction(Action.Builder().setTitle("Recycling").setOnClickListener { screenManager.push(RecyclingScreen(carContext)) }.build())
+          .addAction(Action.Builder().setTitle("Near me").setOnClickListener { screenManager.push(NearMeScreen(carContext)) }.build())
           .addAction(Action.Builder().setTitle("Refresh").setOnClickListener { invalidate() }.build())
           .build(),
       )

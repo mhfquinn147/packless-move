@@ -1,4 +1,4 @@
-import { parseDropOffs, takesFromTags } from '../src/lib/recycling';
+import { parseDropOffs, takesFromTags, nearKindFromWords, parseFoodBanks } from '../src/lib/recycling';
 
 describe('takesFromTags', () => {
   it('reads what a point takes', () => {
@@ -26,5 +26,33 @@ describe('parseDropOffs', () => {
   it('copes with an empty or odd answer', () => {
     expect(parseDropOffs(null, 0, 0)).toEqual([]);
     expect(parseDropOffs({ elements: [{ type: 'node', id: 9 }] }, 0, 0)).toEqual([]);
+  });
+});
+
+describe('nearKindFromWords', () => {
+  it('spots food banks, lockers and recycling', () => {
+    expect(nearKindFromWords('nearest food bank')).toBe('foodbank');
+    expect(nearKindFromWords('Foodbanks near me')).toBe('foodbank');
+    expect(nearKindFromWords('packless point')).toBe('point');
+    expect(nearKindFromWords('nearest locker')).toBe('point');
+    expect(nearKindFromWords('recycling centre')).toBe('recycling');
+    expect(nearKindFromWords('the tip')).toBe('recycling');
+    expect(nearKindFromWords('bottle bank')).toBe('recycling');
+    expect(nearKindFromWords('Tesco Helsby')).toBeNull();
+    expect(nearKindFromWords('Tipton Road')).toBeNull();
+  });
+});
+
+describe('parseFoodBanks', () => {
+  it('names, sorts and removes duplicates', () => {
+    const els = [
+      { type: 'node', id: 1, lat: 53.30, lon: -2.70, tags: { name: 'Far Food Bank' } },
+      { type: 'node', id: 2, lat: 53.29, lon: -2.73, tags: { operator: 'Town Church' } },
+      { type: 'way', id: 3, center: { lat: 53.29, lon: -2.73 }, tags: { operator: 'Town Church' } },
+      { type: 'node', id: 4, tags: { name: 'No point' } },
+    ];
+    const out = parseFoodBanks(els, 53.29, -2.73);
+    expect(out.map(f => f.name)).toEqual(['Town Church', 'Far Food Bank']);
+    expect(out[0].takes).toEqual(['foodbank']);
   });
 });

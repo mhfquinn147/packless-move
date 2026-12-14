@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { findDropOffs, TAKES_LABEL, type DropOff, type Takes } from '@/lib/recycling';
+import { findNear, TAKES_LABEL, type DropOff, type NearKind, type Takes } from '@/lib/recycling';
 import { navigateTo } from '@/lib/satnav';
 import { repo } from '@/data/store';
 import type { Vehicle } from '@/domain/types';
@@ -11,14 +12,24 @@ import { fixed, space, useTheme } from '@/ui/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 const TAKES_ICON: Record<Takes, IconName> = {
-  bags: 'bag-handle', cardboard: 'cube', glass: 'wine', cans: 'beer', clothes: 'shirt', centre: 'business',
+  bags: 'bag-handle', cardboard: 'cube', glass: 'wine', cans: 'beer', clothes: 'shirt', centre: 'business', foodbank: 'basket', point: 'grid',
 };
 const FILTERS: (Takes | 'all')[] = ['all', 'bags', 'cardboard', 'glass', 'centre'];
+
+const KINDS: { kind: NearKind; label: string; icon: IconName; title: string; sub: string; empty: string }[] = [
+  { kind: 'recycling', label: 'Recycling', icon: 'leaf', title: 'Drop off packaging', sub: 'Recycling points near you, nearest first', empty: 'Nothing like that mapped within 5 miles.' },
+  { kind: 'foodbank', label: 'Food banks', icon: 'basket', title: 'Food banks', sub: 'Opening times vary, check before you go', empty: 'No food banks mapped within 10 miles.' },
+  { kind: 'point', label: 'PACKLESS Points', icon: 'grid', title: 'PACKLESS Points', sub: 'Our lockers: give, swap and collect', empty: 'PACKLESS Points open soon.' },
+];
 
 type State = { kind: 'loading' } | { kind: 'no-permission' } | { kind: 'error' } | { kind: 'ready'; list: DropOff[] };
 
 export default function Recycling() {
   const t = useTheme();
+  const params = useLocalSearchParams<{ what?: string }>();
+  const navigation = useNavigation();
+  const [what, setWhat] = useState<NearKind>(params.what === 'foodbank' || params.what === 'point' ? params.what : 'recycling');
+  const info = KINDS.find(k => k.kind === what) ?? KINDS[0];
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [filter, setFilter] = useState<Takes | 'all'>('all');
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
@@ -30,11 +41,13 @@ export default function Recycling() {
       if (perm.status !== 'granted') { setState({ kind: 'no-permission' }); return; }
       const pos = (await Location.getLastKnownPositionAsync({ maxAge: 5 * 60_000 }))
         ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-      setState({ kind: 'ready', list: await findDropOffs(pos.coords.latitude, pos.coords.longitude) });
+      setState({ kind: 'ready', list: await findNear(what, pos.coords.latitude, pos.coords.longitude) });
     } catch {
       setState({ kind: 'error' });
     }
-  }, []);
+  }, [what]);
+
+  useEffect(() => { navigation.setOptions({ title: info.title }); setFilter('all'); }, [info.title, navigation]);
 
   useEffect(() => {
     void load();
@@ -44,21 +57,39 @@ export default function Recycling() {
     })().catch(() => undefined);
   }, [load]);
 
-  const list = state.kind === 'ready' ? state.list.filter(d => filter === 'all' || d.takes.includes(filter)) : [];
+  const list = state.kind === 'ready' ? state.list.filter(d => what !== 'recycling' || filter === 'all' || d.takes.includes(filter)) : [];
 
   return (
     <Screen>
       <View style={{ backgroundColor: fixed.heroBg, borderRadius: 24, padding: space.l, flexDirection: 'row', alignItems: 'center', gap: space.m }}>
         <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: fixed.packless, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="leaf" size={30} color={fixed.heroBg} />
+          <Ionicons name={info.icon} size={30} color={fixed.heroBg} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: fixed.heroText, fontSize: 22, fontWeight: '900' }}>Drop off packaging</Text>
-          <Text style={{ color: fixed.heroQuiet, fontSize: 14 }}>Recycling points near you, nearest first</Text>
+          <Text style={{ color: fixed.heroText, fontSize: 22, fontWeight: '900' }}>{info.title}</Text>
+          <Text style={{ color: fixed.heroQuiet, fontSize: 14 }}>{info.sub}</Text>
         </View>
       </View>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
+      <View style={{ flexDirection: 'row', gap: space.s }}>
+        {KINDS.map(k => {
+          const on = k.kind === what;
+          return (
+            <Pressable
+              key={k.kind}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              onPress={() => setWhat(k.kind)}
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 64, borderRadius: 18, backgroundColor: on ? fixed.packless : t.surface, borderWidth: 2, borderColor: on ? fixed.packless : t.line }}
+            >
+              <Ionicons name={k.icon} size={22} color={on ? fixed.heroBg : t.text} />
+              <Text numberOfLines={1} style={{ color: on ? fixed.heroBg : t.text, fontWeight: '800', fontSize: 13 }}>{k.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {what === 'recycling' && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
         {FILTERS.map(f => {
           const on = f === filter;
           return (
@@ -74,12 +105,12 @@ export default function Recycling() {
             </Pressable>
           );
         })}
-      </View>
+      </View>}
 
       {state.kind === 'loading' && <ActivityIndicator size="large" color={t.text} style={{ marginTop: space.l }} />}
-      {state.kind === 'no-permission' && <Note icon="location" text="Allow location to find recycling points near you." action="Try again" onPress={load} />}
+      {state.kind === 'no-permission' && <Note icon="location" text="Allow location to find places near you." action="Try again" onPress={load} />}
       {state.kind === 'error' && <Note icon="cloud-offline" text="Couldn't reach the map right now." action="Try again" onPress={load} />}
-      {state.kind === 'ready' && list.length === 0 && <Note icon="search" text="Nothing like that mapped within 5 miles." />}
+      {state.kind === 'ready' && list.length === 0 && <Note icon="search" text={info.empty} />}
 
       {list.map(d => (
         <Pressable
@@ -110,9 +141,9 @@ export default function Recycling() {
         </Pressable>
       ))}
 
-      {state.kind === 'ready' && (
+      {state.kind === 'ready' && list.length > 0 && (
         <Text style={{ color: t.quiet, fontSize: 12 }}>
-          Map data © OpenStreetMap contributors. What each point takes is as mapped by volunteers, so check the signs when you get there.
+          {what === 'point' ? 'PACKLESS Points are our own lockers.' : `Map data © OpenStreetMap contributors. ${what === 'foodbank' ? 'Opening times vary, so check before you go.' : 'What each point takes is as mapped by volunteers, so check the signs when you get there.'}`}
         </Text>
       )}
     </Screen>
