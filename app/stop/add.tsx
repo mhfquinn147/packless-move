@@ -4,10 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import type { StopKind, Vehicle } from '@/domain/types';
-import { addStop } from '@/data/run';
+import { addStop, todaysStops } from '@/data/run';
 import { repo } from '@/data/store';
 import { here } from '@/lib/here';
 import { searchPlaces, type Near, type Place } from '@/lib/places';
+import { allowance, FREE_STOPS } from '@/domain/plan';
 import { nearKindFromWords } from '@/lib/recycling';
 import { navigateTo } from '@/lib/satnav';
 import { addressFromLines } from '@/lib/scan';
@@ -94,6 +95,10 @@ export default function AddStop() {
   async function save(addAnother: boolean) {
     const name = chosen?.name || query.trim();
     if (!name) return;
+    if (!allowance((await todaysStops()).length, 'free').canAdd) {
+      Alert.alert(`That's your ${FREE_STOPS} free stops for today`, 'Go Pro for unlimited stops. Everything else stays free.');
+      return;
+    }
     await addStop({
       kind,
       name,

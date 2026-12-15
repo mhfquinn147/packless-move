@@ -7,6 +7,7 @@ import { displayOrder, duration, KIND_LABEL, nextStop, runStats } from '@/domain
 import type { Capacity, Journey, Stop, Vehicle } from '@/domain/types';
 import { createJourney, lastOdometer } from '@/data/journeys';
 import { todaysStops } from '@/data/run';
+import { allowance } from '@/domain/plan';
 import { loadOverview } from '@/data/store';
 import { navigateTo } from '@/lib/satnav';
 import { Button, Choice, Field, Half, Hero, HeroTitle, Pair, Screen, Stat } from '@/ui/components';
@@ -97,6 +98,7 @@ export default function Run() {
         <HeroTitle sub={[vehicle ? `${vehicle.make} ${vehicle.model}` : null, powerWord(vehicle)].filter(Boolean).join(' · ')}>{dateLabel}</HeroTitle>
         {statRow}
         {bar}
+        {stats.total > 0 && <Text style={{ color: fixed.heroQuiet, fontSize: 13, fontWeight: '600' }}>{allowance(stats.total, 'free').label}</Text>}
       </Hero>
 
       {next ? (
