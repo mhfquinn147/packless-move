@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { indexSeries, reuseTotals, type ReuseEntry } from '@/domain/reuse';
+import { listReuse } from '@/data/reuse';
+import { IndexChart } from '@/ui/IndexChart';
 import { findThing, THINGS, type Thing } from '@/content/what';
 import { nearKindFromWords } from '@/lib/recycling';
 import { useDriverMode } from '@/lib/session';
@@ -18,6 +21,9 @@ export default function Home() {
   const [text, setText] = useState('');
   const [open, setOpen] = useState<Thing | null>(null);
   const [unknown, setUnknown] = useState(false);
+  const [reused, setReused] = useState<ReuseEntry[]>([]);
+  useFocusEffect(useCallback(() => { listReuse().then(setReused).catch(() => undefined); }, []));
+  const tot = reuseTotals(reused, new Date());
 
   function ask() {
     const words = text.trim();
@@ -47,6 +53,20 @@ export default function Home() {
           />
         </View>
       </Hero>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Reuse Index ${tot.all}, up ${tot.week} this week`}
+        onPress={() => router.push('/reuse')}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 20, backgroundColor: fixed.heroBg, opacity: pressed ? 0.85 : 1 })}
+      >
+        <View style={{ minWidth: 0 }}>
+          <Text style={{ color: fixed.heroQuiet, fontSize: 13, fontWeight: '800', letterSpacing: 1 }}>REUSE INDEX</Text>
+          <Text style={{ color: fixed.heroText, fontSize: 30, fontWeight: '900' }}>{tot.all}</Text>
+          <Text style={{ color: fixed.heroAccent, fontSize: 14, fontWeight: '800' }}>{tot.all === 0 ? 'Tap to start' : `▲ ${tot.week} this week`}</Text>
+        </View>
+        <View style={{ flex: 1 }}><IndexChart values={indexSeries(reused, 30, new Date())} height={70} line={3} /></View>
+      </Pressable>
 
       {unknown && (
         <Text style={{ color: t.text, fontSize: 16 }}>Not sure about that one yet. Tap a picture below, or check your council's website.</Text>
