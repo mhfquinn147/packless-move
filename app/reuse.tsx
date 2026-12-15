@@ -3,6 +3,7 @@ import { Pressable, Share, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { indexSeries, pounds, REUSE_ITEMS, reuseTotals, type ReuseEntry, type ReuseItem } from '@/domain/reuse';
 import { deleteReuse, listReuse, logReuse, prices as loadPrices, setPrice } from '@/data/reuse';
+import { crewIndexArea, districtOf, setCrewIndexArea, shareReuse } from '@/lib/crewIndex';
 import { Body, Heading, More, Screen } from '@/ui/components';
 import { IndexChart } from '@/ui/IndexChart';
 import { fixed, space, useTheme } from '@/ui/theme';
@@ -16,9 +17,11 @@ export default function ReuseIndex() {
   const [price, setPrices] = useState<Partial<Record<ReuseItem, number>>>({});
   const [range, setRange] = useState(30);
   const [last, setLast] = useState<ReuseEntry | null>(null);
+  const [area, setArea] = useState<string | null>(null);
+  const [areaText, setAreaText] = useState('');
 
   const load = useCallback(() => {
-    void Promise.all([listReuse(), loadPrices()]).then(([e, p]) => { setEntries(e); setPrices(p); }).catch(() => undefined);
+    void Promise.all([listReuse(), loadPrices(), crewIndexArea()]).then(([e, p, a]) => { setEntries(e); setPrices(p); setArea(a || null); }).catch(() => undefined);
   }, []);
   useFocusEffect(load);
 
@@ -29,6 +32,7 @@ export default function ReuseIndex() {
 
   async function tap(item: ReuseItem) {
     setLast(await logReuse(item));
+    void shareReuse(item);
     load();
   }
 
@@ -71,6 +75,24 @@ export default function ReuseIndex() {
       <Pressable accessibilityRole="button" onPress={() => { void Share.share({ message: `My Reuse Index is up ${tot.month} this month. Use it again, then recycle the rest. thereusecrew.com` }); }} style={({ pressed }) => ({ minHeight: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: t.text, opacity: pressed ? 0.8 : 1 })}>
         <Text style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>Share my Reuse Index</Text>
       </Pressable>
+
+      <View style={{ gap: space.s, padding: space.m, borderRadius: 18, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface }}>
+        <Text style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>Add my taps to the Crew Index</Text>
+        <Body quiet>Everyone's reuse, added up on thereusecrew.com. Only your postcode district (like WA7), the item and the day are sent. Nothing about you.</Body>
+        {area ? (
+          <Pressable accessibilityRole="button" onPress={async () => { await setCrewIndexArea(null); setArea(null); }}>
+            <Text style={{ color: t.text, fontSize: 16 }}>{`On, as ${area}. `}<Text style={{ textDecorationLine: 'underline' }}>Turn off</Text></Text>
+          </Pressable>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: space.s, alignItems: 'center' }}>
+            <TextInput value={areaText} onChangeText={setAreaText} autoCapitalize="characters" placeholder="Your postcode or district" placeholderTextColor={t.quiet} style={{ flex: 1, minHeight: 48, borderWidth: 2, borderColor: t.line, borderRadius: 12, paddingHorizontal: 12, color: t.text, fontSize: 16 }} />
+            <Pressable accessibilityRole="button" onPress={async () => { const d = districtOf(areaText); if (!d) return; await setCrewIndexArea(d); setArea(d); setAreaText(''); }} style={{ minHeight: 48, paddingHorizontal: space.m, borderRadius: 12, backgroundColor: fixed.heroBg, justifyContent: 'center' }}>
+              <Text style={{ color: fixed.heroAccent, fontWeight: '800', fontSize: 16 }}>Turn on</Text>
+            </Pressable>
+          </View>
+        )}
+        {areaText !== '' && !districtOf(areaText) && <Text style={{ color: t.warn, fontSize: 14 }}>Type a UK postcode, like WA7 1LR. Only the WA7 part is kept.</Text>}
+      </View>
 
       <More label="Count money kept">
         <Body quiet>What would each cost you new? Only items you give a price to count towards money kept. Leave blank to skip.</Body>

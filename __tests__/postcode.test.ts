@@ -22,3 +22,4 @@ describe('outcodeOf', () => {
     expect(outcodeOf('Helsby')).toBeNull();
   });
 });
+
