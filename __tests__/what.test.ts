@@ -10,6 +10,8 @@ describe('findThing', () => {
     expect(findThing('cat food pouches')?.id).toBe('pouch');
     expect(findThing('christmas crackers')?.id).toBe('cracker');
     expect(findThing('wrapping paper')?.id).toBe('wrap');
+    expect(findThing('broccoli stalks')?.id).toBe('broccoli');
+    expect(findThing('turkey carcass')?.id).toBe('carcass');
   });
 
   it('prefers the longer, more exact match', () => {
