@@ -92,11 +92,11 @@ export function nearKindFromWords(words: string): NearKind | null {
 export async function overpass(filter: string, lat: number, lon: number, radiusM: number): Promise<OsmElement[]> {
   const la = lat.toFixed(3);
   const lo = lon.toFixed(3);
-  const q = `[out:json][timeout:20];(node${filter}(around:${radiusM},${la},${lo});way${filter}(around:${radiusM},${la},${lo}););out center 80;`;
+  const q = `[out:json][timeout:12];(node${filter}(around:${radiusM},${la},${lo});way${filter}(around:${radiusM},${la},${lo}););out center 80;`;
   let lastError: unknown = null;
   for (const m of MIRRORS) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000);
+    const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
       const res = await fetch(`${m}?data=${encodeURIComponent(q)}`, { signal: ctrl.signal });
       if (!res.ok) { lastError = new Error(`HTTP ${res.status}`); continue; }

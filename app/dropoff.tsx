@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as Location from 'expo-location';
+import { here } from '@/lib/here';
 import type { Vehicle } from '@/domain/types';
 import { planDropOffRun, type DropOffRun } from '@/domain/dropoff';
 import { loadOverview } from '@/data/store';
@@ -46,10 +46,9 @@ export default function DropOffRunScreen() {
   async function plan() {
     setState({ kind: 'planning' });
     try {
-      const perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status !== 'granted') { setState({ kind: 'no-location' }); return; }
-      const pos = (await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-      const { latitude: la, longitude: lo } = pos.coords;
+      const at = await here();
+      if (!at) { setState({ kind: 'no-location' }); return; }
+      const { lat: la, lon: lo } = at;
       const needRecycling = picked.some(k => k !== 'charity' && k !== 'parcels');
       const [recycling, errands] = await Promise.all([
         needRecycling ? findDropOffs(la, lo, 16000) : Promise.resolve([]),
@@ -57,7 +56,7 @@ export default function DropOffRunScreen() {
       ]);
       const places = [...recycling, ...errands];
       setLeg(0);
-      setState({ kind: 'ready', run: planDropOffRun(places, picked, pos.coords.latitude, pos.coords.longitude) });
+      setState({ kind: 'ready', run: planDropOffRun(places, picked, la, lo) });
     } catch {
       setState({ kind: 'error' });
     }

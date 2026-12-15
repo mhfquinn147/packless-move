@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
+import { here } from '@/lib/here';
 import { findNear, TAKES_LABEL, type DropOff, type NearKind, type Takes } from '@/lib/recycling';
 import { navigateTo } from '@/lib/satnav';
 import { repo } from '@/data/store';
@@ -23,7 +24,7 @@ const KINDS: { kind: NearKind; label: string; icon: IconName; title: string; sub
   { kind: 'point', label: 'Reuse Crew Points', icon: 'grid', title: 'Reuse Crew Points', sub: 'Local shops that pass packaging on', empty: 'Reuse Crew Points are starting soon.' },
 ];
 
-type State = { kind: 'loading' } | { kind: 'no-permission' } | { kind: 'error' } | { kind: 'ready'; list: DropOff[] };
+type State = { kind: 'loading' } | { kind: 'no-permission' } | { kind: 'no-position' } | { kind: 'error' } | { kind: 'ready'; list: DropOff[] };
 
 export default function Recycling() {
   const t = useTheme();
@@ -35,16 +36,30 @@ export default function Recycling() {
   const [filter, setFilter] = useState<Takes | 'all'>('all');
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
 
+  const asked = useRef(0);
+  const [slow, setSlow] = useState(false);
   const load = useCallback(async () => {
+    // Only the newest search may change the screen (switching tabs mid-search).
+    const n = ++asked.current;
+    const mine = (st: State) => { if (n === asked.current) setState(st); };
     setState({ kind: 'loading' });
+    setSlow(false);
+    const slowTimer = setTimeout(() => { if (n === asked.current) setSlow(true); }, 8000);
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status !== 'granted') { setState({ kind: 'no-permission' }); return; }
-      const pos = (await Location.getLastKnownPositionAsync({ maxAge: 5 * 60_000 }))
-        ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-      setState({ kind: 'ready', list: await findNear(what, pos.coords.latitude, pos.coords.longitude) });
+      if (perm.status !== 'granted') { mine({ kind: 'no-permission' }); return; }
+      // here() never waits more than about 14 seconds for a position.
+      const at = await here();
+      if (!at) { mine({ kind: 'no-position' }); return; }
+      const list = await Promise.race([
+        findNear(what, at.lat, at.lon),
+        new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 40000)),
+      ]);
+      mine({ kind: 'ready', list });
     } catch {
-      setState({ kind: 'error' });
+      mine({ kind: 'error' });
+    } finally {
+      clearTimeout(slowTimer);
     }
   }, [what]);
 
@@ -111,6 +126,8 @@ export default function Recycling() {
       {state.kind === 'loading' && <ActivityIndicator size="large" color={t.text} style={{ marginTop: space.l }} />}
       {state.kind === 'no-permission' && <Note icon="location" text="Allow location to find places near you." action="Try again" onPress={load} />}
       {state.kind === 'error' && <Note icon="cloud-offline" text="Couldn't reach the map right now." action="Try again" onPress={load} />}
+      {state.kind === 'no-position' && <Note icon="locate" text="Can't find where you are. Check location is on, then try again." action="Try again" onPress={load} />}
+      {state.kind === 'loading' && slow && <Text style={{ color: t.quiet, fontSize: 15, textAlign: 'center' }}>The free map is slow right now, still looking…</Text>}
       {state.kind === 'ready' && list.length === 0 && <Note icon="search" text={info.empty} />}
 
       {list.map(d => (
