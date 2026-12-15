@@ -1,3 +1,4 @@
+import { bestOrder, runMiles } from './errands';
 // Today's run: pure helpers, tested.
 import type { Stop, StopKind } from './types';
 
@@ -57,4 +58,21 @@ export function duration(ms: number): string {
   const mins = Math.max(0, Math.round(ms / 60000));
   const h = Math.floor(mins / 60), m = mins % 60;
   return h ? `${h}h ${m}m` : `${m}m`;
+}
+
+/**
+ * One-tap best order for today's run, from where you are. Stops already done keep their place
+ * at the top; stops with no map point go to the end in the order they were in. Returns the stops
+ * with new `order` values, and the straight-line miles before and after.
+ */
+export function bestRunOrder(stops: Stop[], from: { lat: number; lon: number }, backToStart = false): { stops: Stop[]; milesBefore: number; milesAfter: number } {
+  const ordered = displayOrder(stops);
+  const done = ordered.filter(s => s.status !== 'todo');
+  const todo = ordered.filter(s => s.status === 'todo');
+  const mapped = todo.filter((s): s is Stop & { lat: number; lon: number } => s.lat !== null && s.lon !== null);
+  const unmapped = todo.filter(s => s.lat === null || s.lon === null);
+  const spots = mapped.map(s => ({ ...s, id: s.id, name: s.name, lat: s.lat, lon: s.lon }));
+  const sorted = bestOrder(from, spots, backToStart);
+  const next = [...done, ...sorted.map(sp => mapped.find(m => m.id === sp.id)!), ...unmapped].map((s, i) => ({ ...s, order: i }));
+  return { stops: next, milesBefore: runMiles(from, spots, backToStart), milesAfter: runMiles(from, sorted, backToStart) };
 }

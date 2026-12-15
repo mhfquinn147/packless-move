@@ -1,4 +1,4 @@
-import { dayKey, displayOrder, duration, moveStop, nextStop, runStats } from '../src/domain/run';
+import { bestRunOrder, dayKey, displayOrder, duration, moveStop, nextStop, runStats } from '../src/domain/run';
 import type { Stop } from '../src/domain/types';
 
 const stop = (id: string, order: number, over: Partial<Stop> = {}): Stop => ({
@@ -29,5 +29,17 @@ describe("today's run", () => {
   it('formats shift length', () => {
     expect(duration(134 * 60000)).toBe('2h 14m');
     expect(duration(9 * 60000)).toBe('9m');
+  });
+});
+
+describe('bestRunOrder', () => {
+  const base = { day: '2026-12-15', kind: 'drop' as const, address: '', door: null, parcels: 1, note: '', doneAt: null, createdAt: '' };
+  const st = (id: string, lat: number | null, order: number, status: 'todo' | 'done' = 'todo') => ({ ...base, id, name: id, lat, lon: lat === null ? null : -2.7, status, order });
+
+  it('keeps done stops first, sorts the rest nearest-first, puts unmapped last', () => {
+    const r = bestRunOrder([st('far', 53.33, 0), st('done', 53.4, 1, 'done'), st('nomap', null, 2), st('near', 53.31, 3)], { lat: 53.3, lon: -2.7 });
+    expect(r.stops.map(s => s.id)).toEqual(['done', 'near', 'far', 'nomap']);
+    expect(r.stops.map(s => s.order)).toEqual([0, 1, 2, 3]);
+    expect(r.milesAfter).toBeLessThan(r.milesBefore);
   });
 });

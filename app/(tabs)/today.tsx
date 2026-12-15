@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Pressable, Text, View } from 'react-native';
+import { Alert, AppState, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CAPACITY_LABEL, parseNumber } from '@/domain/calc';
-import { displayOrder, duration, KIND_LABEL, nextStop, runStats } from '@/domain/run';
+import { bestRunOrder, displayOrder, duration, KIND_LABEL, nextStop, runStats } from '@/domain/run';
 import type { Capacity, Journey, Stop, Vehicle } from '@/domain/types';
 import { createJourney, lastOdometer } from '@/data/journeys';
-import { todaysStops } from '@/data/run';
+import { addStop, todaysStops } from '@/data/run';
+import { deleteRound, listRounds, saveRound, type Round } from '@/data/rounds';
+import { repo } from '@/data/store';
+import { here } from '@/lib/here';
 import { allowance } from '@/domain/plan';
 import { loadOverview } from '@/data/store';
 import { navigateTo } from '@/lib/satnav';
@@ -34,6 +37,10 @@ export default function Run() {
   const [capacity, setCapacity] = useState<Capacity>('p50');
   const [odo, setOdo] = useState('');
   const [level, setLevel] = useState('');
+  const [rounds, setRounds] = useState<Round[]>([]);
+  const [naming, setNaming] = useState<string | null>(null);
+  const [showRounds, setShowRounds] = useState(false);
+  const [sorting, setSorting] = useState(false);
 
   const load = useCallback(() => {
     (async () => {
@@ -41,6 +48,7 @@ export default function Run() {
       setVehicle(o.vehicle);
       setShift(o.active);
       setStops(await todaysStops());
+      setRounds(await listRounds());
       const last = await lastOdometer();
       if (last !== null) setOdo(prev => (prev === '' ? String(last) : prev));
     })().catch(() => undefined);
@@ -185,6 +193,90 @@ export default function Run() {
           </Pressable>
         );
       })}
+
+      {stops.some(s => s.status === 'todo') && (
+        <View style={{ flexDirection: 'row', gap: space.s }}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={sorting}
+            onPress={async () => {
+              setSorting(true);
+              const at = await here();
+              setSorting(false);
+              if (!at) { Alert.alert("Can't find where you are", 'Turn location on to sort from here.'); return; }
+              const r = bestRunOrder(stops, at);
+              for (const s of r.stops) await repo.saveStop(s);
+              load();
+              const saved = r.milesBefore - r.milesAfter;
+              Alert.alert('Best order set', saved >= 0.5 ? `About ${saved.toFixed(1)} miles shorter in a straight line. Move any stop up or down if you know better.` : 'Your order was already about as short as it gets.');
+            }}
+            style={({ pressed }) => ({ flex: 1, minHeight: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, backgroundColor: fixed.heroBg, opacity: pressed || sorting ? 0.8 : 1 })}
+          >
+            <Ionicons name="git-branch" size={20} color={fixed.heroAccent} />
+            <Text style={{ color: fixed.heroAccent, fontSize: 17, fontWeight: '800' }}>{sorting ? 'Sorting…' : 'Best order'}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setNaming(naming === null ? `${new Date().toLocaleDateString('en-GB', { weekday: 'long' })} round` : null)}
+            style={({ pressed }) => ({ flex: 1, minHeight: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, borderWidth: 2, borderColor: t.line, opacity: pressed ? 0.8 : 1 })}
+          >
+            <Ionicons name="bookmark-outline" size={20} color={t.text} />
+            <Text style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>Save as a round</Text>
+          </Pressable>
+        </View>
+      )}
+      {naming !== null && (
+        <View style={{ flexDirection: 'row', gap: space.s, alignItems: 'center' }}>
+          <TextInput value={naming} onChangeText={setNaming} accessibilityLabel="Round name" style={{ flex: 1, minHeight: 52, borderWidth: 2, borderColor: t.line, borderRadius: 14, paddingHorizontal: 12, color: t.text, fontSize: 17, backgroundColor: t.surface }} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={async () => {
+              const name = naming.trim() || 'My round';
+              await saveRound(name, displayOrder(stops).map(s => ({ kind: s.kind, name: s.name, address: s.address, lat: s.lat, lon: s.lon, door: s.door, doorLat: s.doorLat ?? null, doorLon: s.doorLon ?? null, locker: s.locker ?? null, parcels: s.parcels, note: s.note })));
+              setNaming(null);
+              load();
+              Alert.alert('Round saved', `"${name}": load it any day from Today.`);
+            }}
+            style={{ minHeight: 52, paddingHorizontal: space.m, borderRadius: 14, backgroundColor: fixed.heroBg, justifyContent: 'center' }}
+          >
+            <Text style={{ color: fixed.heroAccent, fontWeight: '800', fontSize: 17 }}>Save</Text>
+          </Pressable>
+        </View>
+      )}
+      {rounds.length > 0 && (
+        <Pressable accessibilityRole="button" onPress={() => setShowRounds(!showRounds)} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ color: t.text, fontSize: 17, fontWeight: '700', textDecorationLine: 'underline' }}>{showRounds ? 'Hide saved rounds' : `Load a saved round (${rounds.length})`}</Text>
+        </Pressable>
+      )}
+      {showRounds && rounds.map(r => (
+        <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 18, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>{r.name}</Text>
+            <Text style={{ color: t.quiet, fontSize: 14 }}>{`${r.stops.length} ${r.stops.length === 1 ? 'stop' : 'stops'}`}</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Load ${r.name}`}
+            onPress={async () => {
+              for (const s of r.stops) await addStop(s);
+              setShowRounds(false);
+              load();
+              Alert.alert('Round loaded', 'Remove any stops that aren’t on today, then tap Best order.');
+            }}
+            style={{ minHeight: 44, paddingHorizontal: space.m, borderRadius: 14, backgroundColor: fixed.heroBg, justifyContent: 'center' }}
+          >
+            <Text style={{ color: fixed.heroAccent, fontWeight: '800' }}>Load</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${r.name}`}
+            hitSlop={10}
+            onPress={() => Alert.alert(`Delete "${r.name}"?`, '', [{ text: 'Keep it', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { await deleteRound(r.id); load(); } }])}
+          >
+            <Ionicons name="trash-outline" size={22} color={t.quiet} />
+          </Pressable>
+        </View>
+      ))}
 
       {shift ? (
         <Button label={`End shift · ${shiftTime ?? ''} on shift`} kind="secondary" onPress={() => router.push(`/journey/${shift.id}`)} />

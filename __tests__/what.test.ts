@@ -8,6 +8,8 @@ describe('findThing', () => {
     expect(findThing('old batteries')?.id).toBe('batteries');
     expect(findThing('kitchen roll')?.id).toBe('paper');
     expect(findThing('cat food pouches')?.id).toBe('pouch');
+    expect(findThing('christmas crackers')?.id).toBe('cracker');
+    expect(findThing('wrapping paper')?.id).toBe('wrap');
   });
 
   it('prefers the longer, more exact match', () => {

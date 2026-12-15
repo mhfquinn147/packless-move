@@ -125,7 +125,7 @@ export const localRepository: Repository = {
       for (const t of ['vehicles', 'journeys', 'evidence', 'evidence_edits', 'routes', 'stops', 'settings']) d.runSync(`DELETE FROM ${t}`);
     });
     // Tables other parts of the app create on first use (Collect log, Reuse Index).
-    for (const t of ['collect_log', 'reuse_log', 'reuse_price']) {
+    for (const t of ['collect_log', 'reuse_log', 'reuse_price', 'rounds']) {
       try { d.runSync(`DELETE FROM ${t}`); } catch { /* not made yet */ }
     }
   },
