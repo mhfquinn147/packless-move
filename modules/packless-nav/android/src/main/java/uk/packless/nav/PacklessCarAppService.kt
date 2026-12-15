@@ -97,8 +97,24 @@ class PacklessCarAppService : CarAppService() {
   // is on, so allowing all hosts is safe (same as WhichDoor).
   override fun createHostValidator(): HostValidator = HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
 
+  override fun onCreate() {
+    super.onCreate()
+    // If the car screen ever crashes, keep the reason so it can be shown on the phone (Profile).
+    val app = applicationContext
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    if (previous !is CarCrashKeeper) Thread.setDefaultUncaughtExceptionHandler(CarCrashKeeper(app, previous))
+  }
+
   override fun onCreateSession(sessionInfo: SessionInfo): Session = object : Session() {
-    override fun onCreateScreen(intent: Intent): Screen {
+    override fun onCreateScreen(intent: Intent): Screen = try {
+      firstScreen(intent)
+    } catch (e: Exception) {
+      Log.e(TAG, "car start", e)
+      PacklessRunStore.saveCarCrash(carContext, Log.getStackTraceString(e))
+      ProblemScreen(carContext)
+    }
+
+    private fun firstScreen(intent: Intent): Screen {
       val need = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         .filter { ContextCompat.checkSelfPermission(carContext, it) != PackageManager.PERMISSION_GRANTED }
       if (need.size == 2) try { carContext.requestPermissions(need) { _, _ -> } } catch (e: Exception) { Log.w(TAG, "permissions", e) }
@@ -380,4 +396,21 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
   }
 
   private companion object { const val STYLE = "asset://packless-drive-style.json" }
+}
+
+/** Saves a crash on the car screen so the phone can show it, then lets Android handle it as normal. */
+class CarCrashKeeper(private val app: android.content.Context, private val next: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
+  override fun uncaughtException(t: Thread, e: Throwable) {
+    try { PacklessRunStore.saveCarCrash(app, Log.getStackTraceString(e), now = true) } catch (_: Throwable) {}
+    next?.uncaughtException(t, e)
+  }
+}
+
+/** Shown instead of crashing when the car screen can't start. */
+class ProblemScreen(carContext: CarContext) : Screen(carContext) {
+  override fun onGetTemplate(): Template =
+    MessageTemplate.Builder("The car screen couldn't open. Your run is safe on the phone. Open Profile on the phone to see what went wrong.")
+      .setTitle("Reuse Crew")
+      .setHeaderAction(Action.APP_ICON)
+      .build()
 }

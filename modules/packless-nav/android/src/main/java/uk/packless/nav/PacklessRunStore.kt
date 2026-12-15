@@ -44,6 +44,19 @@ object PacklessRunStore {
     prefs(c).edit().putString("run", stopsJson).putString("routingUrl", routingUrl).putString("mapMode", mapMode).apply()
   }
 
+  /** Keeps the last car screen crash (newest wins). [now] writes straight away, for a crashing app. */
+  fun saveCarCrash(c: Context, trace: String, now: Boolean = false) {
+    val e = prefs(c).edit().putString("carCrash", "${java.util.Date()}\n" + trace.take(4000))
+    if (now) e.commit() else e.apply()
+  }
+
+  /** The last car screen crash, once; null when there wasn't one. */
+  fun takeCarCrash(c: Context): String? {
+    val v = prefs(c).getString("carCrash", null) ?: return null
+    prefs(c).edit().remove("carCrash").apply()
+    return v
+  }
+
   fun setDriver(c: Context, on: Boolean) { prefs(c).edit().putBoolean("driver", on).apply() }
 
   /** Driver mode was on when the phone last said. Older builds had no switch, so a saved run counts as on. */

@@ -60,6 +60,11 @@ class PacklessNavModule : Module() {
       appContext.reactContext?.let { PacklessRunStore.save(it, stopsJson, routingUrl, mapMode) }
     }
 
+    // The last car screen crash, once (or null), so Profile can show it.
+    Function("takeCarCrash") {
+      appContext.reactContext?.let { PacklessRunStore.takeCarCrash(it) }
+    }
+
     // Driver mode on: the car opens on today's run. Off: the car opens on Near me only.
     Function("setDriverMode") { on: Boolean ->
       appContext.reactContext?.let { PacklessRunStore.setDriver(it, on) }

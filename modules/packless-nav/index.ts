@@ -29,6 +29,7 @@ interface NativeNav {
   syncRun(stopsJson: string, routingUrl: string, mapMode: string): void;
   takeCarResults(): string;
   setDriverMode?(on: boolean): void;
+  takeCarCrash?(): string | null;
   readText(uri: string): Promise<string[]>;
 }
 
@@ -76,6 +77,11 @@ export function syncCarRun(stops: CarStop[], routingUrl: string, mapMode: MapMod
 /** Tells the car screen whether to show the driver's run (driver mode) or only Near me. */
 export function setCarDriverMode(on: boolean): void {
   try { native?.setDriverMode?.(on); } catch { /* no car module in this build */ }
+}
+
+/** The last car screen crash (shown once), or null. */
+export function takeCarCrash(): string | null {
+  try { return native?.takeCarCrash?.() ?? null; } catch { return null; }
 }
 
 export function takeCarResults(): CarResult[] {

@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Text } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { Vehicle } from '@/domain/types';
 import { ensureStarterVehicle, repo, STARTER_VEHICLE_NAME } from '@/data/store';
 import { getMapMode, MAP_MODE_LABEL, setMapMode } from '@/lib/satnav';
 import { setDriverMode, useDriverMode } from '@/lib/session';
-import type { MapMode } from '../../modules/packless-nav';
+import { takeCarCrash, type MapMode } from '../../modules/packless-nav';
 import { Body, Button, Choice, Heading, Panel, Screen, Title } from '@/ui/components';
 
 export default function Profile() {
@@ -13,6 +13,7 @@ export default function Profile() {
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
   const [mapMode, setMode] = useState<MapMode>('auto');
   const driver = useDriverMode() === true;
+  const [carCrash] = useState<string | null>(() => takeCarCrash());
 
   useFocusEffect(useCallback(() => {
     (async () => {
@@ -41,6 +42,14 @@ export default function Profile() {
     <Screen>
       <Title>Profile</Title>
       <Body quiet>Everything stays on this phone</Body>
+
+      {carCrash && (
+        <Panel>
+          <Heading>Car screen problem</Heading>
+          <Body quiet>The car screen hit an error. Screenshot this and send it to Claude, then it can be fixed.</Body>
+          <Text selectable style={{ fontFamily: 'monospace', fontSize: 11, color: '#9A3412' }}>{carCrash.slice(0, 1500)}</Text>
+        </Panel>
+      )}
 
       <Panel>
         <Heading>Driver mode</Heading>
