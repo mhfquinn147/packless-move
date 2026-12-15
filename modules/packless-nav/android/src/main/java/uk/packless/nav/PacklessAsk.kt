@@ -36,6 +36,7 @@ import org.json.JSONObject
  *  - "recycling", "tip", "recycling centre" → the nearest packaging drop-off point
  *  - "food bank" → the nearest food bank
  *  - "warm space" → the nearest library or community centre
+ *  - "charity shop" → the nearest charity shop
  *  - "Reuse Crew Point", "Reuse Crew shop" → the nearest Reuse Crew Point
  *  - anything else ("cheapest diesel", "nearest toilet", "Tesco Helsby", a postcode) → WhichDoor's
  *    place search, which knows doors, stop points and Fuel Finder prices (same owner)
@@ -66,6 +67,7 @@ object PacklessAsk {
   fun isRecycling(t: String) = Regex("(recycling|recycle|tip\\b|bottle bank|carrier bag)").containsMatchIn(t)
   fun isFoodBank(t: String) = Regex("food ?banks?").containsMatchIn(t)
   fun isWarmSpace(t: String) = Regex("warm (spaces?|places?|hubs?|banks?)|somewhere warm").containsMatchIn(t)
+  fun isCharityShop(t: String) = Regex("charity (shops?|stores?)").containsMatchIn(t)
   fun isLocker(t: String) = Regex("(packless|reuse crew) (points?|shops?)").containsMatchIn(t)
 
   data class Found(val name: String, val address: String, val lat: Double, val lon: Double, val door: String?)
@@ -150,6 +152,15 @@ class AskScreen(carContext: CarContext, private val words: String?, private val 
           else go(
             CarStop("warm:${d.lat},${d.lon}", "warm", d.name, "Warm space", d.lat, d.lon, 0),
             "Nearest library or community centre: ${d.name}, ${d.miles} miles. Not all run a warm space, so check times before you go.",
+          )
+          return@launch
+        }
+        if (PacklessAsk.isCharityShop(t)) {
+          val d = withContext(Dispatchers.IO) { PacklessRecycling.findCharityShops(here.lat, here.lng) }.firstOrNull()
+          if (d == null) fail("No charity shops mapped within 5 miles.")
+          else go(
+            CarStop("charity:${d.lat},${d.lon}", "charity", d.name, "Charity shop", d.lat, d.lon, 0),
+            "Nearest charity shop: ${d.name}, ${d.miles} miles. Check opening times and what they take before you go.",
           )
           return@launch
         }

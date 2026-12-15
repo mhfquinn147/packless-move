@@ -21,6 +21,7 @@ const KINDS: { kind: NearKind; label: string; icon: IconName; title: string; sub
   { kind: 'recycling', label: 'Recycling', icon: 'leaf', title: 'Drop off packaging', sub: 'Recycling points near you, nearest first', empty: 'Nothing like that mapped within 5 miles.' },
   { kind: 'foodbank', label: 'Food banks', icon: 'basket', title: 'Food banks', sub: 'Opening times vary, check before you go', empty: 'No food banks mapped within 10 miles.' },
   { kind: 'warm', label: 'Warm spaces', icon: 'flame', title: 'Warm spaces', sub: 'Libraries and community centres near you', empty: 'No libraries or community centres mapped within 5 miles.' },
+  { kind: 'charity', label: 'Charity shops', icon: 'heart', title: 'Charity shops', sub: 'Donate clothes, books and homeware', empty: 'No charity shops mapped within 5 miles.' },
   { kind: 'point', label: 'Reuse Crew Points', icon: 'grid', title: 'Reuse Crew Points', sub: 'Local shops that pass packaging on', empty: 'Reuse Crew Points are starting soon.' },
 ];
 
@@ -30,7 +31,7 @@ export default function Recycling() {
   const t = useTheme();
   const params = useLocalSearchParams<{ what?: string }>();
   const navigation = useNavigation();
-  const [what, setWhat] = useState<NearKind>(params.what === 'foodbank' || params.what === 'warm' || params.what === 'point' ? params.what : 'recycling');
+  const [what, setWhat] = useState<NearKind>(params.what === 'foodbank' || params.what === 'warm' || params.what === 'charity' || params.what === 'point' ? params.what : 'recycling');
   const info = KINDS.find(k => k.kind === what) ?? KINDS[0]!;
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [filter, setFilter] = useState<Takes | 'all'>('all');
@@ -161,7 +162,7 @@ export default function Recycling() {
 
       {state.kind === 'ready' && list.length > 0 && (
         <Text style={{ color: t.quiet, fontSize: 12 }}>
-          {what === 'point' ? 'Reuse Crew Points are local shops that keep spare packaging for anyone to take.' : `Map data © OpenStreetMap contributors. ${what === 'foodbank' ? 'Opening times vary, so check before you go.' : what === 'warm' ? 'Many libraries and community centres open as free warm spaces in winter. Not all of them do, so check times with the place or your council before you go.' : 'What each point takes is as mapped by volunteers, so check the signs when you get there.'}`}
+          {what === 'point' ? 'Reuse Crew Points are local shops that keep spare packaging for anyone to take.' : `Map data © OpenStreetMap contributors. ${what === 'foodbank' ? 'Opening times vary, so check before you go.' : what === 'charity' ? 'Opening times vary, and some shops can’t take every kind of donation, so check first.' : what === 'warm' ? 'Many libraries and community centres open as free warm spaces in winter. Not all of them do, so check times with the place or your council before you go.' : 'What each point takes is as mapped by volunteers, so check the signs when you get there.'}`}
         </Text>
       )}
     </Screen>

@@ -75,13 +75,14 @@ export function parseDropOffs(body: unknown, lat: number, lon: number): DropOff[
 }
 
 /** What a "near me" search is for. */
-export type NearKind = 'recycling' | 'foodbank' | 'warm' | 'point';
+export type NearKind = 'recycling' | 'foodbank' | 'warm' | 'charity' | 'point';
 
 /** Works out from typed or spoken words whether someone wants a near-me list. */
 export function nearKindFromWords(words: string): NearKind | null {
   const t = words.toLowerCase();
   if (/food ?banks?/.test(t)) return 'foodbank';
   if (/warm (spaces?|places?|hubs?|banks?)|somewhere warm/.test(t)) return 'warm';
+  if (/charity (shops?|stores?)|charity near/.test(t)) return 'charity';
   if (/(packless|reuse crew) (points?|shops?)/.test(t)) return 'point';
   if (/recycl|\btip\b|bottle bank|carrier bag|drop off packaging/.test(t)) return 'recycling';
   return null;
@@ -159,6 +160,11 @@ export async function findWarmSpaces(lat: number, lon: number, radiusM = 8000): 
   return parsePlaces(await findEither(['["amenity"="library"]', '["amenity"="community_centre"]'], lat, lon, radiusM), lat, lon, 'warm', 'Community centre');
 }
 
+/** Charity shops near you, for donating clothes, books and homeware (and Reuse Hubs, as they open). */
+export async function findCharityShops(lat: number, lon: number, radiusM = 8000): Promise<DropOff[]> {
+  return parsePlaces(await overpass('["shop"="charity"]', lat, lon, radiusM), lat, lon, 'charity', 'Charity shop');
+}
+
 /** Charity shops and parcel return points (post offices, parcel lockers), for drop-off runs. */
 export async function findErrandPlaces(kinds: Takes[], lat: number, lon: number, radiusM = 16000): Promise<DropOff[]> {
   const jobs: Promise<DropOff[]>[] = [];
@@ -184,6 +190,7 @@ export function findPoints(lat: number, lon: number): DropOff[] {
 export async function findNear(kind: NearKind, lat: number, lon: number): Promise<DropOff[]> {
   if (kind === 'foodbank') return findFoodBanks(lat, lon);
   if (kind === 'warm') return findWarmSpaces(lat, lon);
+  if (kind === 'charity') return findCharityShops(lat, lon);
   if (kind === 'point') return findPoints(lat, lon);
   return findDropOffs(lat, lon);
 }
