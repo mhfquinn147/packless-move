@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { RunMap, runMapAvailable } from '../../modules/packless-nav/RunMap';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CAPACITY_LABEL, parseNumber } from '@/domain/calc';
 import { displayOrder, duration, KIND_LABEL, nextStop, runStats } from '@/domain/run';
@@ -67,9 +66,6 @@ export default function Run() {
   }
 
   const ordered = displayOrder(stops);
-  const todo = ordered.filter(s => s.status === 'todo');
-  const pins = ordered.map((s, i) => ({ lat: s.lat, lon: s.lon, n: i + 1, kind: s.kind, next: s.id === next?.id, done: s.status !== 'todo' }));
-  const showMap = runMapAvailable() && pins.some(p => p.lat !== null);
   const progress = stats.total ? (stats.done + stats.failed) / stats.total : 0;
   const dateLabel = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   const statRow = (
@@ -97,25 +93,11 @@ export default function Run() {
         <Text style={{ flex: 1, color: t.quiet, fontSize: 18, fontWeight: '700' }}>Where to?</Text>
         <Ionicons name="scan" size={24} color={t.quiet} />
       </Pressable>
-      {showMap ? (
-        <View style={{ height: 340, borderRadius: 24, overflow: 'hidden', backgroundColor: fixed.heroBg }}>
-          <RunMap pins={pins} style={{ flex: 1 }} />
-          <View pointerEvents="none" style={{ position: 'absolute', top: space.m, left: space.m, backgroundColor: 'rgba(32,38,36,0.92)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Ionicons name={vehicle?.powertrain === 'electric' ? 'flash' : 'car'} size={16} color={fixed.heroAccent} />
-            <Text style={{ color: fixed.heroText, fontWeight: '800', fontSize: 15 }}>{dateLabel}</Text>
-          </View>
-          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(32,38,36,0.94)', padding: space.m, gap: space.s }}>
-            {statRow}
-            {bar}
-          </View>
-        </View>
-      ) : (
-        <Hero>
-          <HeroTitle sub={[vehicle ? `${vehicle.make} ${vehicle.model}` : null, powerWord(vehicle)].filter(Boolean).join(' · ')}>{dateLabel}</HeroTitle>
-          {statRow}
-          {bar}
-        </Hero>
-      )}
+      <Hero>
+        <HeroTitle sub={[vehicle ? `${vehicle.make} ${vehicle.model}` : null, powerWord(vehicle)].filter(Boolean).join(' · ')}>{dateLabel}</HeroTitle>
+        {statRow}
+        {bar}
+      </Hero>
 
       {next ? (
         <Pressable
@@ -243,20 +225,6 @@ export default function Run() {
         <Ionicons name="chevron-forward" size={22} color={t.quiet} />
       </Pressable>
 
-      {todo.length > 0 && (
-        <Pressable
-          onPress={() => router.push('/collections')}
-          accessibilityRole="button"
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 18, backgroundColor: fixed.heroBg, opacity: pressed ? 0.85 : 1 })}
-        >
-          <Ionicons name="leaf" size={26} color={fixed.packless} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: fixed.heroText, fontSize: 17, fontWeight: '800' }}>Reuse Crew collections on your way</Text>
-            <Text style={{ color: fixed.heroQuiet, fontSize: 14 }}>See how they'll look (examples)</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={22} color={fixed.heroQuiet} />
-        </Pressable>
-      )}
     </Screen>
   );
 }

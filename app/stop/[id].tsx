@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { DONE_LABEL, KIND_LABEL, moveStop } from '@/domain/run';
+import { DONE_LABEL, KIND_LABEL, moveStop, nextStop } from '@/domain/run';
 import type { Stop, Vehicle } from '@/domain/types';
 import { setStopStatus, todaysStops } from '@/data/run';
 import { loadOverview, repo } from '@/data/store';
@@ -34,6 +34,11 @@ export default function StopDetail() {
     if (!stop) return;
     await setStopStatus(stop, status);
     router.back();
+    // Straight on to the next stop, like a sat nav run.
+    const next = nextStop(all.map(s => (s.id === stop.id ? { ...s, status } : s)));
+    if (next && next.lat !== null && next.lon !== null) {
+      void navigateTo({ name: next.name, address: next.address, lat: next.lat, lon: next.lon, door: next.door, doorLat: next.doorLat, doorLon: next.doorLon }, vehicle);
+    }
   }
 
   async function move(dir: -1 | 1) {

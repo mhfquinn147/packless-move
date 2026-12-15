@@ -9,16 +9,19 @@ import type { Repository } from './repository';
 export const repo: Repository = localRepository;
 
 /** The founder's van, created once on first launch. Every detail can be edited. */
+/** The van a new driver starts with: diesel or petrol, like most delivery vans. They set it in Profile. */
+export const STARTER_VEHICLE_NAME = 'My van';
+
 export function founderVehicle(): Vehicle {
   return {
     id: newId(),
-    name: 'My e-Vivaro',
-    make: 'Vauxhall',
-    model: 'e-Vivaro L2',
-    year: 2022,
+    name: STARTER_VEHICLE_NAME,
+    make: 'Van',
+    model: '(tap to set)',
+    year: null,
     vehicleClass: 'swb_van',
-    powertrain: 'electric',
-    batteryKwh: 75,
+    powertrain: 'combustion',
+    batteryKwh: null,
     payloadKg: null,
     cargoM3: null,
     energyPricePence: null,

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { Vehicle } from '@/domain/types';
-import { ensureStarterVehicle, repo } from '@/data/store';
+import { ensureStarterVehicle, repo, STARTER_VEHICLE_NAME } from '@/data/store';
 import { getMapMode, MAP_MODE_LABEL, setMapMode } from '@/lib/satnav';
 import { setDriverMode, useDriverMode } from '@/lib/session';
 import type { MapMode } from '../../modules/packless-nav';
@@ -50,7 +50,7 @@ export default function Profile() {
         <Button
           label={driver ? 'Turn off driver mode' : "I'm a Reuse Crew driver"}
           kind={driver ? 'secondary' : 'primary'}
-          onPress={async () => { await setDriverMode(!driver); if (!driver) router.push('/today'); }}
+          onPress={async () => { await setDriverMode(!driver); if (!driver) router.push(vehicle?.name === STARTER_VEHICLE_NAME ? '/vehicle' : '/today'); }}
         />
       </Panel>
 

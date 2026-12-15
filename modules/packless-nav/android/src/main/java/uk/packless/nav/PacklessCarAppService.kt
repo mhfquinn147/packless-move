@@ -218,6 +218,9 @@ class ArrivedScreen(carContext: CarContext, private val stop: CarStop) : Screen(
   private fun finish(status: String) {
     PacklessRunStore.record(carContext, stop.id, status)
     screenManager.popToRoot()
+    // Straight on to the next stop with a map point.
+    val next = PacklessRunStore.stops(carContext).firstOrNull { it.id != stop.id && it.lat != null && it.lon != null }
+    if (next != null && PacklessRunStore.routingUrl(carContext).isNotBlank()) screenManager.push(DriveScreen(carContext, next))
   }
 }
 
