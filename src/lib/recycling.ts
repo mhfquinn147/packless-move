@@ -27,6 +27,8 @@ export interface DropOff {
   takes: Takes[];
   /** Straight-line distance in miles. */
   miles: number;
+  /** OpenStreetMap opening_hours, when mapped. */
+  hours?: string;
 }
 
 const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
@@ -67,7 +69,7 @@ export function parseDropOffs(body: unknown, lat: number, lon: number): DropOff[
     const takes = takesFromTags(t);
     if (takes.length === 0) continue;
     const name = t.name || (t.operator ? `${t.operator} recycling` : takes.includes('centre') ? 'Recycling centre' : 'Recycling point');
-    out.push({ id: `${e.type}/${e.id}`, name, lat: pLat, lon: pLon, takes, miles: Math.round(milesBetween(lat, lon, pLat, pLon) * 10) / 10 });
+    out.push({ id: `${e.type}/${e.id}`, name, lat: pLat, lon: pLon, takes, miles: Math.round(milesBetween(lat, lon, pLat, pLon) * 10) / 10, ...(t.opening_hours ? { hours: t.opening_hours } : {}) });
   }
   return out.sort((a, b) => a.miles - b.miles).slice(0, 25);
 }
@@ -132,7 +134,7 @@ export function parsePlaces(els: OsmElement[], lat: number, lon: number, take: T
     const key = `${name}|${pLat.toFixed(3)}|${pLon.toFixed(3)}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ id: `${e.type}/${e.id}`, name, lat: pLat, lon: pLon, takes: [take], miles: Math.round(milesBetween(lat, lon, pLat, pLon) * 10) / 10 });
+    out.push({ id: `${e.type}/${e.id}`, name, lat: pLat, lon: pLon, takes: [take], miles: Math.round(milesBetween(lat, lon, pLat, pLon) * 10) / 10, ...(t.opening_hours ? { hours: t.opening_hours } : {}) });
   }
   return out.sort((a, b) => a.miles - b.miles).slice(0, 25);
 }

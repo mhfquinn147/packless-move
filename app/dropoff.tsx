@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import type { Vehicle } from '@/domain/types';
@@ -7,6 +7,8 @@ import { planDropOffRun, type DropOffRun } from '@/domain/dropoff';
 import { loadOverview } from '@/data/store';
 import { findDropOffs, findErrandPlaces, TAKES_LABEL, type Takes } from '@/lib/recycling';
 import { navigateTo } from '@/lib/satnav';
+import { askForPickUp, CONTACT_EMAIL } from '@/lib/contact';
+import { hoursLine } from '@/domain/hours';
 import { BigButton, Body, Screen, Title } from '@/ui/components';
 import { fixed, space, useTheme } from '@/ui/theme';
 
@@ -111,7 +113,7 @@ export default function DropOffRunScreen() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>{l.place.name}</Text>
                 <Text style={{ color: t.quiet, fontSize: 14 }}>{l.drop.map(d => TAKES_LABEL[d]).join(' · ')}</Text>
-                <Text style={{ color: t.quiet, fontSize: 13 }}>{l.place.miles} mi from you</Text>
+                <Text style={{ color: t.quiet, fontSize: 13 }}>{l.place.miles} mi from you{hoursLine(l.place.hours, new Date()) ? ` · ${hoursLine(l.place.hours, new Date())}` : ''}</Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={`Drive to ${l.place.name}`} onPress={() => void go(i)} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: fixed.heroBg, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="navigate" size={22} color={fixed.heroAccent} />
@@ -122,6 +124,10 @@ export default function DropOffRunScreen() {
           {state.run.notFound.length > 0 && (
             <Body quiet>{`Nothing mapped nearby for: ${state.run.notFound.map(d => TAKES_LABEL[d]).join(', ')}. Your council's tip usually takes these.`}</Body>
           )}
+          <Pressable accessibilityRole="button" onPress={async () => { if (!(await askForPickUp(picked.map(k => TAKES_LABEL[k])))) Alert.alert('Email us', `Send what you've got and your town or postcode to ${CONTACT_EMAIL}`); }} style={{ padding: space.m, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed', borderColor: t.line }}>
+            <Text style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>Can't go? Book a Reuse Crew pick-up</Text>
+            <Text style={{ color: t.quiet, fontSize: 14 }}>{`Email ${CONTACT_EMAIL}`}</Text>
+          </Pressable>
           <Body quiet>Map data © OpenStreetMap contributors. Check the signs when you get there.</Body>
         </View>
       )}

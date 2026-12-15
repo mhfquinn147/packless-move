@@ -20,6 +20,8 @@ export interface Place {
   doorLon?: number;
   /** Miles from you, when your position is known. */
   miles?: number;
+  /** OpenStreetMap opening_hours, when known. */
+  hours?: string;
 }
 
 export interface Near { lat: number; lon: number }
@@ -145,7 +147,7 @@ async function namedNearby(q: string, near: Near): Promise<Place[]> {
     if (!num(lat) || !num(lon) || !t.name) return [];
     const street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
     const address = [street, t['addr:place'], t['addr:city'] || t['addr:town'], t['addr:postcode']].filter(Boolean).join(', ');
-    return [{ name: t.name, address, lat, lon, door: null }];
+    return [{ name: t.name, address, lat, lon, door: null, ...(t.opening_hours ? { hours: t.opening_hours } : {}) }];
   });
 }
 
