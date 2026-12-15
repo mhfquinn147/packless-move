@@ -4,7 +4,9 @@ describe('takesFromTags', () => {
   it('reads what a point takes', () => {
     expect(takesFromTags({ 'recycling:plastic_bags': 'yes', 'recycling:glass_bottles': 'yes' })).toEqual(['bags', 'glass']);
     expect(takesFromTags({ recycling_type: 'centre', 'recycling:cardboard': 'yes' })).toEqual(['centre', 'cardboard']);
-    expect(takesFromTags({ 'recycling:batteries': 'yes' })).toEqual([]);
+    expect(takesFromTags({ 'recycling:batteries': 'yes' })).toEqual(['batteries']);
+    expect(takesFromTags({ 'recycling:green_waste': 'yes' })).toEqual(['garden']);
+    expect(takesFromTags({ 'recycling:scrap_metal': 'yes' })).toEqual([]);
   });
 });
 
@@ -18,7 +20,7 @@ describe('parseDropOffs', () => {
       ],
     };
     const list = parseDropOffs(body, 53.28, -2.73);
-    expect(list.map(d => d.id)).toEqual(['way/2', 'node/1']);
+    expect(list.map(d => d.id)).toEqual(['way/2', 'node/3', 'node/1']);
     expect(list[0]?.name).toBe('Tesco recycling');
     expect(list[1]?.name).toBe('Recycling point');
     expect(list[0]?.miles).toBeCloseTo(0.3, 1);
