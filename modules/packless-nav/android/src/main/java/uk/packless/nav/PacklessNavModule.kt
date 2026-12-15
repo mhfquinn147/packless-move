@@ -60,6 +60,11 @@ class PacklessNavModule : Module() {
       appContext.reactContext?.let { PacklessRunStore.save(it, stopsJson, routingUrl, mapMode) }
     }
 
+    // Driver mode on: the car opens on today's run. Off: the car opens on Near me only.
+    Function("setDriverMode") { on: Boolean ->
+      appContext.reactContext?.let { PacklessRunStore.setDriver(it, on) }
+    }
+
     // Stops ticked off in the car since last asked: JSON array of {id, status, at}.
     Function("takeCarResults") {
       appContext.reactContext?.let { PacklessRunStore.take(it) } ?: "[]"

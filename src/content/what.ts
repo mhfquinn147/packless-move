@@ -1,0 +1,46 @@
+// "What do I do with this?" answers. Kept in step with the website's /what page.
+import type { NearKind } from '@/lib/recycling';
+
+export interface Thing {
+  id: string;
+  emoji: string;
+  label: string;
+  answer: string;
+  steps: string[];
+  /** Words people might type or say for it, lower case. */
+  words: string[];
+  nearest?: NearKind;
+  warn?: boolean;
+}
+
+export const THINGS: Thing[] = [
+  { id: 'parcel', emoji: '📬', label: 'Parcel packaging', answer: "Don't bin the box. Use it again.", steps: ["Cut the tape, don't tear the box.", 'Cover or peel off the old label and barcode before you send it again.', 'Keep mailing bags, padded envelopes and air pillows for your next parcel.', 'Too much? Pass it on at a Reuse Crew Point. Worn out? Recycling bin.'], words: ['parcel', 'box', 'boxes', 'mailer', 'mailing bag', 'padded envelope', 'air pillow', 'packaging', 'delivery'], nearest: 'point' },
+  { id: 'tape', emoji: '🩹', label: 'Sellotape', answer: 'Plastic tape: normal bin. Paper tape: recycle it.', steps: ['Peel big strips of plastic tape off boxes before recycling.', 'Paper tape can stay on the box.', 'Slice tape to open parcels so the box can be used again.'], words: ['sellotape', 'tape', 'parcel tape', 'packing tape', 'sticky tape', 'paper tape'] },
+  { id: 'zipbag', emoji: '🧀', label: 'Zip food bags', answer: 'Wash and reuse them.', steps: ['Hot soapy water, turn inside out, dry over a mug.', 'Use for snacks, freezer portions, screws or posting small items.', 'Never reuse a bag that held raw meat or fish.'], words: ['cheese bag', 'cheese packet', 'zip bag', 'ziplock', 'resealable', 'food bag'] },
+  { id: 'bottle', emoji: '🧴', label: 'Plastic bottle', answer: 'Recycling bin.', steps: ['Empty it, squash it, lid back on.', 'Even better: a refill bottle you use every day.'], words: ['plastic bottle', 'bottle', 'water bottle', 'pop bottle', 'milk bottle'] },
+  { id: 'can', emoji: '🥫', label: 'Can', answer: 'Recycling bin.', steps: ['Rinse it, squash it.'], words: ['can', 'tin', 'cans', 'tins', 'drinks can'] },
+  { id: 'crisps', emoji: '🍟', label: 'Crisp packet', answer: 'Normal bin, for now.', steps: ['Some supermarkets and councils collect soft plastics. Check yours.'], words: ['crisp', 'crisps', 'crisp packet', 'wrapper', 'sweet wrapper', 'soft plastic', 'film'], nearest: 'recycling' },
+  { id: 'cardboard', emoji: '📦', label: 'Cardboard', answer: 'Recycling bin.', steps: ['Flatten it, keep it dry.', 'Greasy bits go in the normal bin.'], words: ['cardboard', 'card', 'cereal box', 'pizza box', 'egg box'], nearest: 'point' },
+  { id: 'jar', emoji: '🫙', label: 'Glass jar', answer: 'Glass recycling or a bottle bank.', steps: ['Rinse it.', 'Or keep it for leftovers and storage.'], words: ['jar', 'glass', 'glass jar', 'wine bottle', 'glass bottle'], nearest: 'recycling' },
+  { id: 'food', emoji: '🍌', label: 'Food scraps', answer: 'Food caddy.', steps: ['No caddy? Ask your council for one.', 'Fruit and veg peelings can go in a home compost bin.'], words: ['food', 'scraps', 'peel', 'peelings', 'leftovers', 'tea bag', 'coffee grounds'] },
+  { id: 'batteries', emoji: '🔋', label: 'Batteries', answer: 'Never in a bin. They can start fires.', steps: ['Most shops that sell batteries have a battery box.'], words: ['battery', 'batteries', 'vape', 'power bank'], warn: true },
+  { id: 'clothes', emoji: '👕', label: 'Clothes and toys', answer: 'Pass them on.', steps: ['Leave them at a Reuse Crew Point or a charity shop.'], words: ['clothes', 'toys', 'shoes', 'uniform', 'coat'], nearest: 'point' },
+  { id: 'carton', emoji: '🧃', label: 'Juice carton', answer: 'Recycling bin in most areas.', steps: ['Rinse it. Some areas use a carton bank instead.'], words: ['carton', 'juice carton', 'milk carton', 'tetra'] },
+  { id: 'bags', emoji: '🫧', label: 'Bubble wrap and bags', answer: 'Reuse them.', steps: ["Leave clean ones at a Reuse Crew Point for someone who's posting a parcel."], words: ['bubble wrap', 'carrier bag', 'plastic bag', 'bags', 'bag'], nearest: 'point' },
+  { id: 'pots', emoji: '🪴', label: 'Plant pots', answer: 'Pass them on.', steps: ['Garden centres, allotments and schools often take clean pots.', "Black pots often can't be recycled at home. Check yours."], words: ['plant pot', 'plant pots', 'pots', 'seed tray'], nearest: 'point' },
+  { id: 'paper', emoji: '📄', label: 'Kitchen roll and tissues', answer: 'Normal bin, or home compost if clean.', steps: ["Used paper towels and tissues can't be recycled.", 'Clean ones with just water on can go in a home compost bin.'], words: ['kitchen roll', 'paper towel', 'tissue', 'tissues', 'napkin', 'serviette'] },
+];
+
+/** The best match for what someone typed or said, or null. Longer matching words win. */
+export function findThing(text: string): Thing | null {
+  const t = ` ${text.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()} `;
+  let best: { thing: Thing; len: number } | null = null;
+  for (const thing of THINGS) {
+    for (const w of thing.words) {
+      if (t.includes(` ${w} `) || t.includes(` ${w}s `)) {
+        if (!best || w.length > best.len) best = { thing, len: w.length };
+      }
+    }
+  }
+  return best?.thing ?? null;
+}

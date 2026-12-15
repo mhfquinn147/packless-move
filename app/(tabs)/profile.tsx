@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import type { Vehicle } from '@/domain/types';
 import { ensureStarterVehicle, repo } from '@/data/store';
 import { getMapMode, MAP_MODE_LABEL, setMapMode } from '@/lib/satnav';
-import { signOut } from '@/lib/session';
+import { setDriverMode, useDriverMode } from '@/lib/session';
 import type { MapMode } from '../../modules/packless-nav';
 import { Body, Button, Choice, Heading, Panel, Screen, Title } from '@/ui/components';
 
@@ -12,6 +12,7 @@ export default function Profile() {
   const router = useRouter();
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
   const [mapMode, setMode] = useState<MapMode>('auto');
+  const driver = useDriverMode() === true;
 
   useFocusEffect(useCallback(() => {
     (async () => {
@@ -39,8 +40,22 @@ export default function Profile() {
   return (
     <Screen>
       <Title>Profile</Title>
-      <Body quiet>Founder testing mode · everything stays on this phone</Body>
+      <Body quiet>Everything stays on this phone</Body>
 
+      <Panel>
+        <Heading>Driver mode</Heading>
+        <Body quiet>{driver
+          ? 'On. You see stops, shifts, journeys and earnings, and the car screen opens on your run.'
+          : "For Reuse Crew drivers. Adds stops, shifts, journeys and earnings, and the car screen opens on your run. Turning it off later doesn't delete anything."}</Body>
+        <Button
+          label={driver ? 'Turn off driver mode' : "I'm a Reuse Crew driver"}
+          kind={driver ? 'secondary' : 'primary'}
+          onPress={async () => { await setDriverMode(!driver); if (!driver) router.push('/today'); }}
+        />
+      </Panel>
+
+      {driver && (
+        <>
       <Panel>
         <Heading>Vehicle</Heading>
         {vehicle ? (
@@ -65,6 +80,8 @@ export default function Profile() {
         />
         <Body quiet>3D near the stop keeps the map flat and clear while you drive, then shows the buildings in the last 200 m to help you pick out the door. Used on the phone and in the car.</Body>
       </Panel>
+        </>
+      )}
 
       <Panel>
         <Heading>Environmental evidence</Heading>
@@ -73,7 +90,6 @@ export default function Profile() {
 
       <Heading>Your data</Heading>
       <Button label="Delete everything on this phone" kind="danger" onPress={wipe} />
-      <Button label="Leave founder testing mode" kind="secondary" onPress={async () => { await signOut(); router.replace('/sign-in'); }} />
     </Screen>
   );
 }

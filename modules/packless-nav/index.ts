@@ -28,6 +28,7 @@ interface NativeNav {
   start(req: NavRequest): Promise<NavResult>;
   syncRun(stopsJson: string, routingUrl: string, mapMode: string): void;
   takeCarResults(): string;
+  setDriverMode?(on: boolean): void;
   readText(uri: string): Promise<string[]>;
 }
 
@@ -72,6 +73,11 @@ export function syncCarRun(stops: CarStop[], routingUrl: string, mapMode: MapMod
 }
 
 /** Stops ticked off in the car since last asked (each is returned once). */
+/** Tells the car screen whether to show the driver's run (driver mode) or only Near me. */
+export function setCarDriverMode(on: boolean): void {
+  try { native?.setDriverMode?.(on); } catch { /* no car module in this build */ }
+}
+
 export function takeCarResults(): CarResult[] {
   if (!native) return [];
   try {

@@ -1,0 +1,28 @@
+import { findThing, THINGS } from '../src/content/what';
+
+describe('findThing', () => {
+  it('finds things by what people type', () => {
+    expect(findThing('pizza box')?.id).toBe('cardboard');
+    expect(findThing('What about my cheese bag?')?.id).toBe('zipbag');
+    expect(findThing('Sellotape')?.id).toBe('tape');
+    expect(findThing('old batteries')?.id).toBe('batteries');
+    expect(findThing('kitchen roll')?.id).toBe('paper');
+  });
+
+  it('prefers the longer, more exact match', () => {
+    expect(findThing('bubble wrap')?.id).toBe('bags');
+    expect(findThing('glass bottle')?.id).toBe('jar');
+  });
+
+  it('returns null when it does not know', () => {
+    expect(findThing('sofa')).toBeNull();
+    expect(findThing('')).toBeNull();
+  });
+
+  it('gives every thing an answer and at least one step', () => {
+    for (const t of THINGS) {
+      expect(t.answer.length).toBeGreaterThan(0);
+      expect(t.steps.length).toBeGreaterThan(0);
+    }
+  });
+});

@@ -44,6 +44,11 @@ object PacklessRunStore {
     prefs(c).edit().putString("run", stopsJson).putString("routingUrl", routingUrl).putString("mapMode", mapMode).apply()
   }
 
+  fun setDriver(c: Context, on: Boolean) { prefs(c).edit().putBoolean("driver", on).apply() }
+
+  /** Driver mode was on when the phone last said. Older builds had no switch, so a saved run counts as on. */
+  fun isDriver(c: Context): Boolean = prefs(c).let { if (it.contains("driver")) it.getBoolean("driver", false) else it.contains("run") }
+
   fun mapMode(c: Context): MapMode = MapMode.from(prefs(c).getString("mapMode", "auto"))
 
   fun routingUrl(c: Context): String = prefs(c).getString("routingUrl", "").orEmpty()

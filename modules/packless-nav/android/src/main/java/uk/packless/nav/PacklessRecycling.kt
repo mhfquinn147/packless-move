@@ -157,7 +157,7 @@ enum class NearKind(val title: String, val searching: String, val empty: String,
 }
 
 /** Car screen: pick what to find near you. */
-class NearMeScreen(carContext: CarContext) : Screen(carContext) {
+class NearMeScreen(carContext: CarContext, private val root: Boolean = false) : Screen(carContext) {
   override fun onGetTemplate(): Template {
     val rows = ItemList.Builder()
     listOf(
@@ -168,7 +168,7 @@ class NearMeScreen(carContext: CarContext) : Screen(carContext) {
     ).forEach { (k, sub) ->
       rows.addItem(Row.Builder().setTitle(k.title).addText(sub).setBrowsable(true).setOnClickListener { screenManager.push(RecyclingScreen(carContext, k)) }.build())
     }
-    return ListTemplate.Builder().setTitle("Near me").setHeaderAction(Action.BACK).setSingleList(rows.build()).build()
+    return ListTemplate.Builder().setTitle(if (root) "The Reuse Crew · Near me" else "Near me").setHeaderAction(if (root) Action.APP_ICON else Action.BACK).setSingleList(rows.build()).build()
   }
 }
 
