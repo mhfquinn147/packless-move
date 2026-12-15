@@ -12,9 +12,9 @@ import { fixed, space, useTheme } from '@/ui/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 const TAKES_ICON: Record<Takes, IconName> = {
-  bags: 'bag-handle', cardboard: 'cube', glass: 'wine', cans: 'beer', clothes: 'shirt', centre: 'business', foodbank: 'basket', warm: 'flame', point: 'grid',
+  bags: 'bag-handle', cardboard: 'cube', glass: 'wine', cans: 'beer', clothes: 'shirt', garden: 'flower', batteries: 'battery-half', centre: 'business', foodbank: 'basket', warm: 'flame', point: 'grid',
 };
-const FILTERS: (Takes | 'all')[] = ['all', 'bags', 'cardboard', 'glass', 'centre'];
+const FILTERS: (Takes | 'all')[] = ['all', 'bags', 'cardboard', 'glass', 'garden', 'batteries', 'centre'];
 
 const KINDS: { kind: NearKind; label: string; icon: IconName; title: string; sub: string; empty: string }[] = [
   { kind: 'recycling', label: 'Recycling', icon: 'leaf', title: 'Drop off packaging', sub: 'Recycling points near you, nearest first', empty: 'Nothing like that mapped within 5 miles.' },

@@ -72,6 +72,7 @@ export default function Home() {
       </View>
 
       {driver && <Card icon="today" title="Today's run" sub="Stops, shifts and the car screen" onPress={() => router.push('/today')} />}
+      <Card icon="car" title="Drop-off run" sub="Soft plastics, glass, garden waste, the tip: all in one trip" onPress={() => router.push('/dropoff')} />
       <Card icon="location" title="Near me" sub="Recycling, food banks, warm spaces and Reuse Crew Points" onPress={() => router.push('/recycling')} />
       <Card icon="wallet" title="Save money by reusing" sub="Free boxes, posting tips, keeping warm" onPress={() => router.push('/save')} />
       <Card icon="repeat" title="Collect" sub="For businesses: log packaging we take away" onPress={() => router.push('/collections')} />

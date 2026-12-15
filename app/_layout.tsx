@@ -37,6 +37,7 @@ export default function RootLayout() {
           <Stack.Screen name="stop/add" options={{ title: 'Add a stop', presentation: 'modal' }} />
           <Stack.Screen name="stop/[id]" options={{ title: 'Stop' }} />
           <Stack.Screen name="recycling" options={{ title: 'Near me' }} />
+          <Stack.Screen name="dropoff" options={{ title: 'Drop-off run' }} />
           <Stack.Screen name="collect/new" options={{ title: 'Log a collection', presentation: 'modal' }} />
         </Stack>
       )}

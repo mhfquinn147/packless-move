@@ -7,6 +7,7 @@ describe('findThing', () => {
     expect(findThing('Sellotape')?.id).toBe('tape');
     expect(findThing('old batteries')?.id).toBe('batteries');
     expect(findThing('kitchen roll')?.id).toBe('paper');
+    expect(findThing('cat food pouches')?.id).toBe('pouch');
   });
 
   it('prefers the longer, more exact match', () => {

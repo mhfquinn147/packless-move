@@ -1,7 +1,7 @@
 // Packaging drop-off points near you, from OpenStreetMap (free, via the public Overpass API).
 // Only the search area (your rounded position and a radius) is sent.
 
-export type Takes = 'bags' | 'cardboard' | 'glass' | 'cans' | 'clothes' | 'centre' | 'foodbank' | 'warm' | 'point';
+export type Takes = 'bags' | 'cardboard' | 'glass' | 'cans' | 'clothes' | 'garden' | 'batteries' | 'centre' | 'foodbank' | 'warm' | 'point';
 
 export const TAKES_LABEL: Record<Takes, string> = {
   bags: 'Bags and soft plastics',
@@ -9,6 +9,8 @@ export const TAKES_LABEL: Record<Takes, string> = {
   glass: 'Glass',
   cans: 'Cans',
   clothes: 'Clothes',
+  garden: 'Garden waste',
+  batteries: 'Batteries',
   centre: 'Recycling centre',
   foodbank: 'Food bank',
   warm: 'Warm space',
@@ -41,6 +43,8 @@ export function takesFromTags(t: Tags): Takes[] {
   if (yes(t, 'glass', 'glass_bottles')) out.push('glass');
   if (yes(t, 'cans', 'aluminium')) out.push('cans');
   if (yes(t, 'clothes', 'shoes')) out.push('clothes');
+  if (yes(t, 'green_waste', 'garden_waste')) out.push('garden');
+  if (yes(t, 'batteries')) out.push('batteries');
   return out;
 }
 
