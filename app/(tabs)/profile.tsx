@@ -5,6 +5,7 @@ import type { Vehicle } from '@/domain/types';
 import { ensureStarterVehicle, repo, STARTER_VEHICLE_NAME } from '@/data/store';
 import { getMapMode, MAP_MODE_LABEL, setMapMode } from '@/lib/satnav';
 import { setDriverMode, useDriverMode } from '@/lib/session';
+import { CONTACT_EMAIL, sendFeedback } from '@/lib/contact';
 import { takeCarCrash, type MapMode } from '../../modules/packless-nav';
 import { Body, Button, Choice, Heading, Panel, Screen, Title } from '@/ui/components';
 
@@ -95,6 +96,12 @@ export default function Profile() {
       <Panel>
         <Heading>Environmental evidence</Heading>
         <Body quiet>Packaging avoided and journeys saved will only be shown once real Reuse Crew collections give enough evidence. Nothing is estimated from marketing assumptions.</Body>
+      </Panel>
+
+      <Panel>
+        <Heading>Help us make it better</Heading>
+        <Body quiet>Tell us what went wrong or what you'd change. It opens an email with the app version filled in.</Body>
+        <Button label="Send feedback" kind="secondary" onPress={async () => { if (!(await sendFeedback())) Alert.alert('Email us', CONTACT_EMAIL); }} />
       </Panel>
 
       <Heading>Your data</Heading>
