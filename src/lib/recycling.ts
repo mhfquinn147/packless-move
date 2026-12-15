@@ -25,7 +25,7 @@ export interface DropOff {
   miles: number;
 }
 
-const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 
 type Tags = Record<string, string | undefined>;
 export interface OsmElement { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Tags }
@@ -79,18 +79,22 @@ export function nearKindFromWords(words: string): NearKind | null {
   return null;
 }
 
-async function overpass(filter: string, lat: number, lon: number, radiusM: number): Promise<OsmElement[]> {
+/** Asks the OpenStreetMap Overpass service, trying each mirror in turn. A busy server can answer
+ *  "OK" with no places and a note saying it gave up, so that counts as a failure too. */
+export async function overpass(filter: string, lat: number, lon: number, radiusM: number): Promise<OsmElement[]> {
   const la = lat.toFixed(3);
   const lo = lon.toFixed(3);
-  const q = `[out:json][timeout:15];(node${filter}(around:${radiusM},${la},${lo});way${filter}(around:${radiusM},${la},${lo}););out center 80;`;
+  const q = `[out:json][timeout:20];(node${filter}(around:${radiusM},${la},${lo});way${filter}(around:${radiusM},${la},${lo}););out center 80;`;
   let lastError: unknown = null;
   for (const m of MIRRORS) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const timer = setTimeout(() => ctrl.abort(), 20000);
     try {
       const res = await fetch(`${m}?data=${encodeURIComponent(q)}`, { signal: ctrl.signal });
       if (!res.ok) { lastError = new Error(`HTTP ${res.status}`); continue; }
-      return ((await res.json()) as { elements?: OsmElement[] }).elements ?? [];
+      const body = (await res.json()) as { elements?: OsmElement[]; remark?: string };
+      if (overpassGaveUp(body)) { lastError = new Error(body.remark); continue; }
+      return body.elements ?? [];
     } catch (e) {
       lastError = e;
     } finally {
@@ -98,6 +102,11 @@ async function overpass(filter: string, lat: number, lon: number, radiusM: numbe
     }
   }
   throw lastError ?? new Error('No answer');
+}
+
+/** True when Overpass answered but stopped early (timeout, out of memory), so the empty list means nothing. */
+export function overpassGaveUp(body: { elements?: unknown[]; remark?: string } | null): boolean {
+  return !!body?.remark && /error|timed out|out of memory|too busy/i.test(body.remark) && (body.elements?.length ?? 0) === 0;
 }
 
 export async function findDropOffs(lat: number, lon: number, radiusM = 8000): Promise<DropOff[]> {

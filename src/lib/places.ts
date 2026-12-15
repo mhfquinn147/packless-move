@@ -3,8 +3,11 @@
 //  - postcodes.io for UK postcodes (with or without the space, full or just the first half)
 //  - Photon (OpenStreetMap) for addresses, streets, shops, fuel stations, chargers, anything named
 //  - WhichDoor's search (same owner), which also knows the best stop point, door and fuel prices
-//  - Nominatim (OpenStreetMap) as a fallback when the others find nothing
+//  - OpenStreetMap shops and places by name within about 15 miles of you (catches retail parks
+//    and branches the address search ranks below ones far away)
+//  - Nominatim (OpenStreetMap) as a fallback when the others find little nearby
 import { normalisePostcode, outcodeOf } from './postcode';
+import { overpass } from './recycling';
 
 export interface Place {
   name: string;
@@ -123,6 +126,29 @@ async function nominatim(q: string, near: Near | null): Promise<Place[]> {
   });
 }
 
+/** The words of a name search, as an Overpass pattern that ignores apostrophes and case. */
+export function namePattern(word: string): string | null {
+  const w = word.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (w.length < 3) return null;
+  return w.split('').join("['’]?");
+}
+
+/** Named shops and places near you whose name contains the longest word typed ("Barnardos" in "Barnardos runcorn"). */
+async function namedNearby(q: string, near: Near): Promise<Place[]> {
+  const words = q.split(/\s+/).filter(w => /[a-z]/i.test(w)).sort((a, b) => b.length - a.length);
+  const pat = words[0] ? namePattern(words[0]) : null;
+  if (!pat) return [];
+  const els = await overpass(`["name"~"${pat}",i]`, near.lat, near.lon, 25000);
+  return els.flatMap(e => {
+    const t = e.tags ?? {};
+    const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
+    if (!num(lat) || !num(lon) || !t.name) return [];
+    const street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
+    const address = [street, t['addr:place'], t['addr:city'] || t['addr:town'], t['addr:postcode']].filter(Boolean).join(', ');
+    return [{ name: t.name, address, lat, lon, door: null }];
+  });
+}
+
 function milesFrom(near: Near, p: Place): number {
   const k = Math.cos((near.lat * Math.PI) / 180) * 69.17;
   return Math.round(Math.hypot((p.lon - near.lon) * k, (p.lat - near.lat) * 69.05) * 10) / 10;
@@ -143,10 +169,11 @@ export async function searchPlaces(query: string, near: Near | null = null): Pro
   // A house number or street with the postcode ("12 High St WA6 6UN") searches near that postcode.
   const rest = pc ? q.replace(/[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}/i, '').replace(/[,\s]+$/, '').trim() : q;
 
-  const [addr, biz, area] = await Promise.all([
+  const [addr, biz, area, named] = await Promise.all([
     rest ? photon(pcHit && rest !== q ? `${rest}, ${pcHit.postcode}` : rest, pcHit ?? near).catch(() => []) : Promise.resolve<Place[]>([]),
     whichDoor(q, near).catch(() => []),
     oc ? outcodeLookup(oc).catch(() => null) : Promise.resolve(null),
+    !pc && near ? namedNearby(q, near).catch(() => []) : Promise.resolve<Place[]>([]),
   ]);
 
   const list: Place[] = [];
@@ -155,7 +182,21 @@ export async function searchPlaces(query: string, near: Near | null = null): Pro
   biz.forEach(add);
   if (pcHit) add({ name: pcHit.postcode, address: pcHit.area ? `${pcHit.postcode}, ${pcHit.area}` : pcHit.postcode, lat: pcHit.lat, lon: pcHit.lon, door: null });
   if (!(pc && rest)) addr.forEach(add);
+  named.forEach(add);
   if (area) add(area);
-  if (list.length === 0) (await nominatim(q, pcHit ?? near).catch(() => [])).forEach(add);
-  return list.slice(0, 8).map(p => (near ? { ...p, miles: milesFrom(near, p) } : p));
+  const centre = pcHit ?? near;
+  if (list.filter(p => !centre || milesFrom(centre, p) <= 30).length < 2) (await nominatim(q, centre).catch(() => [])).forEach(add);
+  if (!near) return list.slice(0, 8);
+  return rankNear(list.map(p => ({ ...p, miles: milesFrom(near, p) })), pc && rest ? 1 : 0).slice(0, 8);
+}
+
+/**
+ * Nearest first, like a sat nav. When a postcode was given, the first [keep] results (the exact
+ * address) stay on top. Places over 60 miles away are dropped when anything nearer was found.
+ */
+export function rankNear(list: Place[], keep = 0): Place[] {
+  const head = list.slice(0, keep);
+  const tail = list.slice(keep);
+  const close = tail.filter(p => (p.miles ?? 0) <= 60);
+  return [...head, ...(close.length > 0 ? close : tail).sort((a, b) => (a.miles ?? 0) - (b.miles ?? 0))];
 }

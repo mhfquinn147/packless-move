@@ -41,6 +41,7 @@ export default function AddStop() {
   const [note, setNote] = useState('');
   const [locker, setLocker] = useState('');
   const [near, setNear] = useState<Near | null>(null);
+  const [locOff, setLocOff] = useState(false);
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
 
   useEffect(() => {
@@ -59,7 +60,10 @@ export default function AddStop() {
     setSearching(true);
     setChosen(null);
     try {
-      const r = await searchPlaces(text, near ?? (await here()));
+      const at = near ?? (await here());
+      if (at && !near) setNear(at);
+      setLocOff(!at);
+      const r = await searchPlaces(text, at);
       setFound(r);
       if (r.length === 0) Alert.alert('Nothing found', 'Try the postcode, or the house number and postcode, like 12 WA6 6UN.' + (goMode ? '' : ' You can still save it as typed.'));
     } catch {
@@ -194,6 +198,28 @@ export default function AddStop() {
           )}
         </Pressable>
       ))}
+
+      {!chosen && found.length > 0 && locOff && (
+        <Text style={{ color: t.warn, fontSize: 15, fontWeight: '600' }}>Location is off, so these could be anywhere in the UK. Turn location on, or add the town or postcode.</Text>
+      )}
+
+      {!chosen && !goMode && !searching && found.length > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={async () => {
+            const at = await here();
+            if (!at) { Alert.alert("Can't find where you are", 'Turn location on, or type the postcode.'); return; }
+            pick({ name: query.trim() || 'Where I am now', address: 'Saved where you were standing', lat: at.lat, lon: at.lon, door: null });
+          }}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed', borderColor: t.line, opacity: pressed ? 0.8 : 1 })}
+        >
+          <Ionicons name="locate" size={24} color={t.text} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>Not in the list? Use where I am now</Text>
+            <Text style={{ color: t.quiet, fontSize: 14 }}>Handy at retail parks and new shops</Text>
+          </View>
+        </Pressable>
+      )}
 
       {!goMode && (
         <>

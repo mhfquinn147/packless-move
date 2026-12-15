@@ -1,4 +1,4 @@
-import { parseDropOffs, takesFromTags, nearKindFromWords, parseFoodBanks, parsePlaces } from '../src/lib/recycling';
+import { parseDropOffs, takesFromTags, nearKindFromWords, parseFoodBanks, parsePlaces, overpassGaveUp } from '../src/lib/recycling';
 
 describe('takesFromTags', () => {
   it('reads what a point takes', () => {
@@ -69,5 +69,13 @@ describe('parsePlaces', () => {
     const out = parsePlaces(els, 53.29, -2.73, 'warm', 'Community centre');
     expect(out.map(p => p.name)).toEqual(['Community centre', 'Town Library']);
     expect(out[0]?.takes).toEqual(['warm']);
+  });
+});
+
+describe('overpassGaveUp', () => {
+  it('treats a timed-out empty answer as a failure, not as "nothing here"', () => {
+    expect(overpassGaveUp({ elements: [], remark: 'runtime error: Query timed out in "query" at line 1 after 16 seconds.' })).toBe(true);
+    expect(overpassGaveUp({ elements: [] })).toBe(false);
+    expect(overpassGaveUp({ elements: [{}], remark: 'runtime error: Query timed out' })).toBe(false);
   });
 });
