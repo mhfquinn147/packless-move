@@ -5,7 +5,7 @@ import * as Location from 'expo-location';
 import type { Vehicle } from '@/domain/types';
 import { planDropOffRun, type DropOffRun } from '@/domain/dropoff';
 import { loadOverview } from '@/data/store';
-import { findDropOffs, TAKES_LABEL, type Takes } from '@/lib/recycling';
+import { findDropOffs, findErrandPlaces, TAKES_LABEL, type Takes } from '@/lib/recycling';
 import { navigateTo } from '@/lib/satnav';
 import { BigButton, Body, Screen, Title } from '@/ui/components';
 import { fixed, space, useTheme } from '@/ui/theme';
@@ -17,6 +17,8 @@ const CHOICES: { take: Takes; label: string; icon: IconName }[] = [
   { take: 'cardboard', label: 'Cardboard and paper', icon: 'cube' },
   { take: 'cans', label: 'Cans', icon: 'beer' },
   { take: 'clothes', label: 'Clothes and shoes', icon: 'shirt' },
+  { take: 'charity', label: 'Charity shop', icon: 'heart' },
+  { take: 'parcels', label: 'Parcel returns', icon: 'mail' },
   { take: 'garden', label: 'Garden waste', icon: 'flower' },
   { take: 'batteries', label: 'Batteries', icon: 'battery-half' },
   { take: 'centre', label: 'The tip (recycling centre)', icon: 'business' },
@@ -45,7 +47,13 @@ export default function DropOffRunScreen() {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') { setState({ kind: 'no-location' }); return; }
       const pos = (await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-      const places = await findDropOffs(pos.coords.latitude, pos.coords.longitude, 16000);
+      const { latitude: la, longitude: lo } = pos.coords;
+      const needRecycling = picked.some(k => k !== 'charity' && k !== 'parcels');
+      const [recycling, errands] = await Promise.all([
+        needRecycling ? findDropOffs(la, lo, 16000) : Promise.resolve([]),
+        findErrandPlaces(picked, la, lo).catch(() => []),
+      ]);
+      const places = [...recycling, ...errands];
       setLeg(0);
       setState({ kind: 'ready', run: planDropOffRun(places, picked, pos.coords.latitude, pos.coords.longitude) });
     } catch {
@@ -66,7 +74,7 @@ export default function DropOffRunScreen() {
   return (
     <Screen>
       <Title>Drop-off run</Title>
-      <Body quiet>Tick what you've got. We'll find the fewest, nearest places that take it, in driving order.</Body>
+      <Body quiet>Tick what's in the boot. We'll find the fewest, nearest places that take it, in driving order.</Body>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
         {CHOICES.map(c => {

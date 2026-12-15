@@ -1,7 +1,7 @@
 // Packaging drop-off points near you, from OpenStreetMap (free, via the public Overpass API).
 // Only the search area (your rounded position and a radius) is sent.
 
-export type Takes = 'bags' | 'cardboard' | 'glass' | 'cans' | 'clothes' | 'garden' | 'batteries' | 'centre' | 'foodbank' | 'warm' | 'point';
+export type Takes = 'bags' | 'cardboard' | 'glass' | 'cans' | 'clothes' | 'garden' | 'batteries' | 'charity' | 'parcels' | 'centre' | 'foodbank' | 'warm' | 'point';
 
 export const TAKES_LABEL: Record<Takes, string> = {
   bags: 'Bags and soft plastics',
@@ -11,6 +11,8 @@ export const TAKES_LABEL: Record<Takes, string> = {
   clothes: 'Clothes',
   garden: 'Garden waste',
   batteries: 'Batteries',
+  charity: 'Charity shop',
+  parcels: 'Parcel returns',
   centre: 'Recycling centre',
   foodbank: 'Food bank',
   warm: 'Warm space',
@@ -153,6 +155,19 @@ export async function findFoodBanks(lat: number, lon: number, radiusM = 15000): 
  */
 export async function findWarmSpaces(lat: number, lon: number, radiusM = 8000): Promise<DropOff[]> {
   return parsePlaces(await findEither(['["amenity"="library"]', '["amenity"="community_centre"]'], lat, lon, radiusM), lat, lon, 'warm', 'Community centre');
+}
+
+/** Charity shops and parcel return points (post offices, parcel lockers), for drop-off runs. */
+export async function findErrandPlaces(kinds: Takes[], lat: number, lon: number, radiusM = 16000): Promise<DropOff[]> {
+  const jobs: Promise<DropOff[]>[] = [];
+  if (kinds.includes('charity')) jobs.push(overpass('["shop"="charity"]', lat, lon, radiusM).then(e => parsePlaces(e, lat, lon, 'charity', 'Charity shop')));
+  if (kinds.includes('parcels')) {
+    jobs.push(overpass('["amenity"="post_office"]', lat, lon, radiusM).then(e => parsePlaces(e, lat, lon, 'parcels', 'Post office')));
+    jobs.push(overpass('["amenity"="parcel_locker"]', lat, lon, radiusM).then(e => parsePlaces(e, lat, lon, 'parcels', 'Parcel locker')));
+  }
+  const res = await Promise.allSettled(jobs);
+  // Charity shops also take clothes and shoes.
+  return res.flatMap(r => (r.status === 'fulfilled' ? r.value : [])).map(d => (d.takes.includes('charity') ? { ...d, takes: ['charity', 'clothes'] as Takes[] } : d));
 }
 
 /** Reuse Crew Points (partner shops). None are live yet: add each one here when it joins. */
