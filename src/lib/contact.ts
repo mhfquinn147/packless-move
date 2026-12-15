@@ -4,6 +4,19 @@ import Constants from 'expo-constants';
 
 export const CONTACT_EMAIL = 'matt@onefleet.world';
 
+/** The online courses on the website (free with a code, or ask for free access). */
+export const LEARN_URL = 'https://thereusecrew.com/learn';
+
+/** Opens the online courses in the browser. Returns false if nothing opened. */
+export async function openCourses(): Promise<boolean> {
+  try {
+    await Linking.openURL(LEARN_URL);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Opens an email to The Reuse Crew asking for a pick-up. Returns false if no mail app opened. */
 export async function askForPickUp(what: string[]): Promise<boolean> {
   const subject = 'Pick-up request';

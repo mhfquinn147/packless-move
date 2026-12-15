@@ -5,7 +5,7 @@ import type { Vehicle } from '@/domain/types';
 import { ensureStarterVehicle, repo, STARTER_VEHICLE_NAME } from '@/data/store';
 import { getMapMode, MAP_MODE_LABEL, setMapMode } from '@/lib/satnav';
 import { setDriverMode, useDriverMode } from '@/lib/session';
-import { CONTACT_EMAIL, sendFeedback } from '@/lib/contact';
+import { CONTACT_EMAIL, LEARN_URL, openCourses, sendFeedback } from '@/lib/contact';
 import { takeCarCrash, type MapMode } from '../../modules/packless-nav';
 import { Body, Button, Choice, Heading, Panel, Screen, Title } from '@/ui/components';
 
@@ -101,6 +101,7 @@ export default function Profile() {
       <Panel>
         <Heading>Help us make it better</Heading>
         <Body quiet>Tell us what went wrong or what you'd change. It opens an email with the app version filled in.</Body>
+        <Button label="Free courses" kind="secondary" onPress={async () => { if (!(await openCourses())) Alert.alert('Courses', LEARN_URL); }} />
         <Button label="Send feedback" kind="secondary" onPress={async () => { if (!(await sendFeedback())) Alert.alert('Email us', CONTACT_EMAIL); }} />
       </Panel>
 

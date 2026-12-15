@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { indexSeries, reuseTotals, type ReuseEntry } from '@/domain/reuse';
@@ -8,6 +8,7 @@ import { IndexChart } from '@/ui/IndexChart';
 import { findThing, THINGS, type Thing } from '@/content/what';
 import { nearKindFromWords } from '@/lib/recycling';
 import { useDriverMode } from '@/lib/session';
+import { CONTACT_EMAIL, LEARN_URL, openCourses } from '@/lib/contact';
 import { Hero, HeroTitle, Screen } from '@/ui/components';
 import { fixed, space, useTheme } from '@/ui/theme';
 
@@ -96,6 +97,7 @@ export default function Home() {
       <Card icon="car" title="Drop-off run" sub="Soft plastics, glass, garden waste, the tip: all in one trip" onPress={() => router.push('/dropoff')} />
       <Card icon="location" title="Near me" sub="Recycling, food banks, warm spaces and Reuse Crew Points" onPress={() => router.push('/recycling')} />
       <Card icon="wallet" title="Save money by reusing" sub="Free boxes, posting tips, keeping warm" onPress={() => router.push('/save')} />
+      <Card icon="school" title="Free courses" sub="Waste less, spend less, and get into kitchen or waste work" onPress={async () => { if (!(await openCourses())) Alert.alert('Courses', `Open ${LEARN_URL} in your browser, or email ${CONTACT_EMAIL}`); }} />
       <Card icon="repeat" title="Collect" sub="For businesses: log packaging we take away" onPress={() => router.push('/collections')} />
     </Screen>
   );
