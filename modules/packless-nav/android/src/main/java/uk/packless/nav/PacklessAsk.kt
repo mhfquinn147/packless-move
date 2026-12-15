@@ -181,7 +181,8 @@ class AskScreen(carContext: CarContext, private val words: String?, private val 
     }
   }
 
-  override fun onGetTemplate(): Template =
+  override fun onGetTemplate(): Template = safely(carContext) { template() }
+  private fun template(): Template =
     MessageTemplate.Builder(message)
       .setTitle("Reuse Crew")
       .setHeaderAction(Action.BACK)

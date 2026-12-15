@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -41,5 +41,19 @@ export default function RootLayout() {
         </Stack>
       )}
     </SafeAreaProvider>
+  );
+}
+
+/** If a screen hits an error, show what went wrong (to screenshot) instead of closing the app. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  return (
+    <View style={{ flex: 1, padding: 24, paddingTop: 64, gap: 16, backgroundColor: '#F7F8F4' }}>
+      <Text style={{ fontSize: 26, fontWeight: '800', color: '#202624' }}>Something went wrong</Text>
+      <Text style={{ fontSize: 16, color: '#202624' }}>Screenshot this and send it to Claude, then tap Try again.</Text>
+      <Text selectable style={{ fontFamily: 'monospace', fontSize: 12, color: '#9A3412' }}>{`${error.name}: ${error.message}\n${(error.stack ?? '').slice(0, 1200)}`}</Text>
+      <Pressable accessibilityRole="button" onPress={() => { void retry(); }} style={{ backgroundColor: '#202624', borderRadius: 18, minHeight: 56, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: '#A3E635', fontSize: 18, fontWeight: '800' }}>Try again</Text>
+      </Pressable>
+    </View>
   );
 }

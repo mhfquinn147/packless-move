@@ -172,7 +172,8 @@ class RunScreen(carContext: CarContext) : Screen(carContext) {
     })
   }
 
-  override fun onGetTemplate(): Template {
+  override fun onGetTemplate(): Template = safely(carContext) { template() }
+  private fun template(): Template {
     val stops = PacklessRunStore.stops(carContext)
     val next = stops.firstOrNull()
     if (next != null && next.id != lastSpokenNext) {
@@ -197,7 +198,6 @@ class RunScreen(carContext: CarContext) : Screen(carContext) {
       .setActionStrip(
         ActionStrip.Builder()
           .addAction(Action.Builder().setTitle("Near me").setOnClickListener { screenManager.push(NearMeScreen(carContext)) }.build())
-          .addAction(Action.Builder().setTitle("Refresh").setOnClickListener { invalidate() }.build())
           .build(),
       )
       .build()
@@ -218,7 +218,8 @@ class RunScreen(carContext: CarContext) : Screen(carContext) {
 
 /** Arrived (or ended early): one tap to tick it off. */
 class ArrivedScreen(carContext: CarContext, private val stop: CarStop) : Screen(carContext) {
-  override fun onGetTemplate(): Template =
+  override fun onGetTemplate(): Template = safely(carContext) { template() }
+  private fun template(): Template =
     if (stop.isDropOff) MessageTemplate.Builder("${stop.name}\n${stop.kindLabel}")
       .setTitle("Arrived")
       .setHeaderAction(Action.BACK)
@@ -377,7 +378,8 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
     )
   }
 
-  override fun onGetTemplate(): Template {
+  override fun onGetTemplate(): Template = safely(carContext) { template() }
+  private fun template(): Template {
     val strip = ActionStrip.Builder()
       .addAction(Action.Builder().setTitle(stop.doneLabel).setOnClickListener { arrived() }.build())
       .addAction(Action.Builder().setTitle("Stop").setOnClickListener { stopTrip(); screenManager.pop() }.build())
@@ -408,9 +410,25 @@ class CarCrashKeeper(private val app: android.content.Context, private val next:
 
 /** Shown instead of crashing when the car screen can't start. */
 class ProblemScreen(carContext: CarContext) : Screen(carContext) {
-  override fun onGetTemplate(): Template =
+  override fun onGetTemplate(): Template = safely(carContext) { template() }
+  private fun template(): Template =
     MessageTemplate.Builder("The car screen couldn't open. Your run is safe on the phone. Open Profile on the phone to see what went wrong.")
       .setTitle("Reuse Crew")
       .setHeaderAction(Action.APP_ICON)
       .build()
+}
+
+/**
+ * Builds a car screen, and if anything goes wrong shows a plain message instead of crashing the app
+ * (on the car and the phone, which share one process). The reason is kept for Profile on the phone.
+ */
+fun safely(carContext: CarContext, build: () -> Template): Template = try {
+  build()
+} catch (e: Exception) {
+  Log.e("PacklessCar", "car screen", e)
+  PacklessRunStore.saveCarCrash(carContext, Log.getStackTraceString(e))
+  MessageTemplate.Builder("Something went wrong on the car screen. Your run is safe on the phone. Open Profile on the phone to see what went wrong.")
+    .setTitle("Reuse Crew")
+    .setHeaderAction(Action.APP_ICON)
+    .build()
 }
