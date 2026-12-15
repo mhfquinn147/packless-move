@@ -155,7 +155,11 @@ class CarVoice(carContext: CarContext) : TextToSpeech.OnInitListener {
   }
   fun say(text: String) { if (ready) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "packless-car") else waiting = text }
   /** After whatever is being said (door countdown lines). */
-  fun queue(text: String) { if (ready) tts.speak(text, TextToSpeech.QUEUE_ADD, null, "packless-car-" + System.nanoTime()) }
+  fun queue(text: String) { if (ready) tts.speak(text, TextToSpeech.QUEUE_ADD, null, "packless-car-" + System.nanoTime()) else waiting = (waiting?.let { "$it " } ?: "") + text }
+  /** Quiet time after whatever is queued (thinking time in a quiz). */
+  fun pause(ms: Long) { if (ready) tts.playSilentUtterance(ms, TextToSpeech.QUEUE_ADD, "packless-quiet-" + System.nanoTime()) }
+  /** Stops talking now and drops anything queued. */
+  fun stop() { waiting = null; if (ready) tts.stop() }
   fun shutdown() = tts.shutdown()
 }
 

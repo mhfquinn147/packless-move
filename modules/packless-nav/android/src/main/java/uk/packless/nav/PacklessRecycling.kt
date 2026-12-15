@@ -169,6 +169,7 @@ class NearMeScreen(carContext: CarContext, private val root: Boolean = false) : 
     ).forEach { (k, sub) ->
       rows.addItem(Row.Builder().setTitle(k.title).addText(sub).setBrowsable(true).setOnClickListener { screenManager.push(RecyclingScreen(carContext, k)) }.build())
     }
+    rows.addItem(Row.Builder().setTitle("Listen and learn").addText("Short spoken tips and a quiz").setBrowsable(true).setOnClickListener { screenManager.push(ListenScreen(carContext)) }.build())
     return ListTemplate.Builder().setTitle(if (root) "The Reuse Crew · Near me" else "Near me").setHeaderAction(if (root) Action.APP_ICON else Action.BACK).setSingleList(rows.build()).build()
   }
 }
