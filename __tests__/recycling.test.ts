@@ -1,4 +1,4 @@
-import { parseDropOffs, takesFromTags, nearKindFromWords, parseFoodBanks, parsePlaces, overpassGaveUp, overpassQuery, MAP_USER_AGENT } from '../src/lib/recycling';
+import { parseDropOffs, takesFromTags, nearKindFromWords, parseFoodBanks, parsePlaces, overpassGaveUp, overpassQuery, MAP_USER_AGENT, tileKeysFor, simpleFilter, pickNearby } from '../src/lib/recycling';
 
 describe('takesFromTags', () => {
   it('reads what a point takes', () => {
@@ -94,5 +94,27 @@ describe('overpassQuery', () => {
   it('names the app without contact details', () => {
     expect(MAP_USER_AGENT).toMatch(/^TheReuseCrew\//);
     expect(MAP_USER_AGENT).not.toMatch(/@/);
+  });
+});
+
+describe('weekly area files', () => {
+  it('names the quarter-degree squares around a point', () => {
+    expect(tileKeysFor(53.3412, -2.7311, 1000)).toEqual(['213_-11']);
+    const keys = tileKeysFor(53.3412, -2.7311, 16000);
+    expect(keys).toContain('213_-11');
+    expect(keys).toContain('212_-12');
+    expect(keys.length).toBeGreaterThan(1);
+  });
+  it('only uses simple filters', () => {
+    expect(simpleFilter('["amenity"="recycling"]')).toEqual(['amenity', 'recycling']);
+    expect(simpleFilter('["name"~"barnardos",i]')).toBeNull();
+  });
+  it('keeps matching places inside the circle', () => {
+    const els = [
+      { type: 'node', id: 1, lat: 53.341, lon: -2.731, tags: { amenity: 'recycling' } },
+      { type: 'node', id: 2, lat: 53.341, lon: -2.731, tags: { shop: 'charity' } },
+      { type: 'node', id: 3, lat: 54.5, lon: -2.731, tags: { amenity: 'recycling' } },
+    ];
+    expect(pickNearby(els, [['amenity', 'recycling']], 53.34, -2.73, 8000).map(e => e.id)).toEqual([1]);
   });
 });

@@ -1,0 +1,57 @@
+name: Places data
+
+# Weekly: builds small area files of UK drop-off places (recycling points, charity shops,
+# food banks, libraries, community centres, post offices, parcel lockers) from the
+# OpenStreetMap UK download, so the app doesn't depend on the busy public Overpass servers.
+on:
+  schedule:
+    - cron: '17 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: places-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install osmium
+        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+      - name: Download the UK OpenStreetMap extract
+        run: curl -fsSL --retry 3 -o uk.osm.pbf https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf
+      - name: Keep only drop-off places
+        run: |
+          osmium tags-filter uk.osm.pbf \
+            nwr/amenity=recycling,food_bank,library,community_centre,post_office,parcel_locker \
+            nwr/shop=charity nwr/social_facility=food_bank \
+            -o places.osm.pbf --overwrite
+          osmium export places.osm.pbf -f geojsonseq --geometry-types=point,linestring,polygon \
+            -a type,id -o places.geojsonseq --overwrite
+      - name: Build area files
+        run: python3 scripts/build-places.py places.geojsonseq out
+      - name: Publish to the places-data branch
+        run: |
+          git config user.name "places-data bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin places-data >/dev/null; then
+            git fetch -q --depth 1 origin places-data
+            git worktree add -q pub FETCH_HEAD
+            (cd pub && git switch -q -c places-data)
+          else
+            git worktree add -q --detach pub
+            (cd pub && git switch -q --orphan places-data)
+          fi
+          rm -rf pub/tiles pub/manifest.json
+          cp -r out/tiles out/manifest.json pub/
+          printf 'Drop-off places for The Reuse Crew app, built weekly from OpenStreetMap.\n\nData (c) OpenStreetMap contributors, available under the Open Database Licence: https://www.openstreetmap.org/copyright\n' > pub/README.md
+          cd pub
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -q -m "Places data $(date -u +%F)"
+          git push -q origin HEAD:places-data

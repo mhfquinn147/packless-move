@@ -18,6 +18,7 @@ import com.stadiamaps.ferrostar.googleplayservices.FusedNavigationLocationProvid
 import java.time.Duration
 import java.util.Locale
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,8 +61,63 @@ object PacklessRecycling {
     return Math.round(hypot((bLon - aLon) * k, (bLat - aLat) * 69.05) * 10) / 10.0
   }
 
-  /** Runs an Overpass search for [filter] (e.g. `["amenity"="recycling"]`) around a rounded position. Blocking. */
+  /** Weekly area files of UK drop-off places, built from OpenStreetMap by the "Places data" workflow. */
+  private const val PLACES_BASE = "https://raw.githubusercontent.com/mhfquinn147/packless-move/places-data"
+  @Volatile private var placesReady: Boolean? = null
+  private val tileCache = java.util.concurrent.ConcurrentHashMap<String, List<JSONObject>>()
+
+  private fun getText(url: String): Pair<Int, String?> {
+    val req = Request.Builder().url(url).header("Accept", "application/json").build()
+    http.newCall(req).execute().use { res -> return res.code to (if (res.isSuccessful) res.body?.string() else null) }
+  }
+
+  /** Places from the weekly area files, or null when they can't be used (then Overpass is tried). Blocking. */
+  private fun fromAreaFiles(lat: Double, lon: Double, radiusM: Int, filter: String): List<JSONObject>? {
+    val m = Regex("""^\["([^"]+)"="([^"]+)"\]$""").find(filter) ?: return null
+    val (key, value) = m.destructured
+    return try {
+      if (placesReady == null) placesReady = getText("$PLACES_BASE/manifest.json").first == 200
+      if (placesReady != true) return null
+      val dLat = radiusM / 111_000.0
+      val dLon = radiusM / (111_000.0 * maxOf(0.2, cos(Math.toRadians(lat))))
+      val all = mutableListOf<JSONObject>()
+      for (i in floor((lat - dLat) * 4).toInt()..floor((lat + dLat) * 4).toInt()) {
+        for (j in floor((lon - dLon) * 4).toInt()..floor((lon + dLon) * 4).toInt()) {
+          val tile = "${i}_$j"
+          all += tileCache.getOrPut(tile) {
+            val (code, text) = getText("$PLACES_BASE/tiles/$tile.json")
+            when (code) {
+              404 -> emptyList()
+              200 -> JSONObject(text ?: "{}").optJSONArray("elements").let { a -> if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
+              else -> throw IllegalStateException("HTTP $code")
+            }
+          }
+        }
+      }
+      val maxMiles = radiusM / 1609.34
+      all.filter { e ->
+        e.optJSONObject("tags")?.optString(key) == value && miles(lat, lon, e.optDouble("lat"), e.optDouble("lon")) <= maxMiles
+      }
+    } catch (e: Exception) {
+      Log.w("PacklessRecycling", "Area files failed", e)
+      null
+    }
+  }
+
+  private fun toDropOffs(els: List<JSONObject>, toPlace: (JSONObject, Double, Double) -> DropOff?): List<DropOff> {
+    val out = els.mapNotNull { e ->
+      val c = e.optJSONObject("center")
+      val pLat = if (e.has("lat")) e.optDouble("lat") else c?.optDouble("lat") ?: return@mapNotNull null
+      val pLon = if (e.has("lon")) e.optDouble("lon") else c?.optDouble("lon") ?: return@mapNotNull null
+      toPlace(e.optJSONObject("tags") ?: JSONObject(), pLat, pLon)
+    }
+    return out.distinctBy { "${it.name}|${Math.round(it.lat * 1000)}|${Math.round(it.lon * 1000)}" }.sortedBy { it.miles }.take(12)
+  }
+
+  /** Finds places matching [filter] (e.g. `["amenity"="recycling"]`) around a rounded position:
+   *  the weekly area files first, then the public Overpass servers. Blocking. */
   private fun nearby(lat: Double, lon: Double, radiusM: Int, filter: String, toPlace: (JSONObject, Double, Double) -> DropOff?): List<DropOff> {
+    fromAreaFiles(lat, lon, radiusM, filter)?.let { return toDropOffs(it, toPlace) }
     val la = String.format(Locale.UK, "%.3f", lat)
     val lo = String.format(Locale.UK, "%.3f", lon)
     val q = "[out:json][timeout:20];(node$filter(around:$radiusM,$la,$lo);way$filter(around:$radiusM,$la,$lo););out center 80;"
@@ -75,14 +131,7 @@ object PacklessRecycling {
         http.newCall(req).execute().use { res ->
           if (!res.isSuccessful) return@use
           val els = JSONObject(res.body?.string() ?: return@use).optJSONArray("elements") ?: return@use
-          val out = (0 until els.length()).mapNotNull { i ->
-            val e = els.optJSONObject(i) ?: return@mapNotNull null
-            val c = e.optJSONObject("center")
-            val pLat = if (e.has("lat")) e.optDouble("lat") else c?.optDouble("lat") ?: return@mapNotNull null
-            val pLon = if (e.has("lon")) e.optDouble("lon") else c?.optDouble("lon") ?: return@mapNotNull null
-            toPlace(e.optJSONObject("tags") ?: JSONObject(), pLat, pLon)
-          }
-          return out.distinctBy { "${it.name}|${Math.round(it.lat * 1000)}|${Math.round(it.lon * 1000)}" }.sortedBy { it.miles }.take(12)
+          return toDropOffs((0 until els.length()).mapNotNull { els.optJSONObject(it) }, toPlace)
         }
       } catch (e: Exception) {
         Log.w("PacklessRecycling", "Overpass mirror failed", e)

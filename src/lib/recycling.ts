@@ -99,6 +99,75 @@ export function overpassQuery(filters: string[], lat: number, lon: number, radiu
   return `[out:json][timeout:20];(${parts});out center 120;`;
 }
 
+/** Weekly area files of UK drop-off places, built from OpenStreetMap by the "Places data" workflow. */
+export const PLACES_BASE = 'https://raw.githubusercontent.com/mhfquinn147/packless-move/places-data';
+
+/** The quarter-degree area files that cover a circle: "<floor(lat*4)>_<floor(lon*4)>". */
+export function tileKeysFor(lat: number, lon: number, radiusM: number): string[] {
+  const dLat = radiusM / 111_000;
+  const dLon = radiusM / (111_000 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const keys: string[] = [];
+  for (let i = Math.floor((lat - dLat) * 4); i <= Math.floor((lat + dLat) * 4); i++) {
+    for (let j = Math.floor((lon - dLon) * 4); j <= Math.floor((lon + dLon) * 4); j++) keys.push(`${i}_${j}`);
+  }
+  return keys;
+}
+
+/** `["amenity"="recycling"]` → ['amenity', 'recycling']; anything fancier (a name search) → null. */
+export function simpleFilter(f: string): [string, string] | null {
+  const m = /^\["([^"]+)"="([^"]+)"\]$/.exec(f);
+  return m ? [m[1]!, m[2]!] : null;
+}
+
+/** Keeps the elements that match any filter and lie within the circle. */
+export function pickNearby(els: OsmElement[], filters: [string, string][], lat: number, lon: number, radiusM: number): OsmElement[] {
+  const miles = radiusM / 1609.34;
+  return els.filter(e => {
+    const t = e.tags ?? {};
+    if (!filters.some(([k, v]) => t[k] === v)) return false;
+    const pLat = e.lat ?? e.center?.lat;
+    const pLon = e.lon ?? e.center?.lon;
+    return typeof pLat === 'number' && typeof pLon === 'number' && milesBetween(lat, lon, pLat, pLon) <= miles;
+  });
+}
+
+let placesReady: boolean | null = null;
+const tileCache = new Map<string, OsmElement[]>();
+
+async function getJson(url: string, ms: number): Promise<{ status: number; body: unknown }> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
+    return { status: res.status, body: res.ok ? await res.json() : null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Places from the weekly area files, or null when they can't be used (fall back to Overpass). */
+async function fromAreaFiles(filters: string[], lat: number, lon: number, radiusM: number): Promise<OsmElement[] | null> {
+  const simple = filters.map(simpleFilter);
+  if (simple.some(f => f === null)) return null;
+  try {
+    if (placesReady === null) placesReady = (await getJson(`${PLACES_BASE}/manifest.json`, 8000)).status === 200;
+    if (!placesReady) return null;
+    const lists = await Promise.all(tileKeysFor(lat, lon, radiusM).map(async key => {
+      const hit = tileCache.get(key);
+      if (hit) return hit;
+      const { status, body } = await getJson(`${PLACES_BASE}/tiles/${key}.json`, 10000);
+      if (status === 404) { tileCache.set(key, []); return []; }
+      if (status !== 200) throw new Error(`HTTP ${status}`);
+      const els = ((body as { elements?: OsmElement[] })?.elements) ?? [];
+      tileCache.set(key, els);
+      return els;
+    }));
+    return pickNearby(lists.flat(), simple as [string, string][], lat, lon, radiusM);
+  } catch {
+    return null;
+  }
+}
+
 // Answers kept for ten minutes, so going back and forth between kinds doesn't ask the servers again.
 const CACHE_MS = 10 * 60 * 1000;
 const cache = new Map<string, { at: number; els: OsmElement[] }>();
@@ -110,6 +179,11 @@ export async function overpass(filter: string | string[], lat: number, lon: numb
   const q = overpassQuery(Array.isArray(filter) ? filter : [filter], lat, lon, radiusM);
   const hit = cache.get(q);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.els;
+  const local = await fromAreaFiles(Array.isArray(filter) ? filter : [filter], lat, lon, radiusM);
+  if (local) {
+    cache.set(q, { at: Date.now(), els: local });
+    return local;
+  }
   let lastError: unknown = null;
   for (const m of MIRRORS) {
     const ctrl = new AbortController();
