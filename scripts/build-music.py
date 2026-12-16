@@ -10,7 +10,7 @@ import json, os, sys, time, urllib.parse, urllib.request, datetime
 
 ENDPOINT = "https://query.wikidata.org/sparql"
 UA = "MusicNavDataBuilder/1.0 (+https://github.com/mhfquinn147/packless-move)"
-MIN_LINKS = 8
+MIN_LINKS = 2
 # Musical group and its common kinds (rock band, pop group, boy band, girl group, hip hop group, duo, ...)
 KINDS = ["Q215380", "Q5741069", "Q9212979", "Q216337", "Q2088357", "Q641066", "Q3046146", "Q56816954", "Q105543609"]
 
