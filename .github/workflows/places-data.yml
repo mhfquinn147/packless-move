@@ -1,7 +1,7 @@
 name: Places data
 
-# Weekly: builds small area files of UK drop-off places (recycling points, charity shops,
-# food banks, libraries, community centres, post offices, parcel lockers) from the
+# Weekly: builds small area files of UK places (recycling points, charity shops, food banks,
+# libraries, community centres, post offices, parcel lockers, EV chargers, vets, pet shops) from the
 # OpenStreetMap UK download, so the app doesn't depend on the busy public Overpass servers.
 on:
   schedule:
@@ -38,8 +38,8 @@ jobs:
             n=$(basename $r)
             ( curl -fSL --retry 5 --retry-delay 30 -C - -o parts/$n.osm.pbf $base/$r-latest.osm.pbf \
               && osmium tags-filter parts/$n.osm.pbf \
-                   nwr/amenity=recycling,food_bank,library,community_centre,post_office,parcel_locker \
-                   nwr/shop=charity nwr/social_facility=food_bank \
+                   nwr/amenity=recycling,food_bank,library,community_centre,post_office,parcel_locker,charging_station,veterinary \
+                   nwr/shop=charity,pet nwr/social_facility=food_bank \
                    -o parts/$n.places.osm.pbf --overwrite \
               && rm parts/$n.osm.pbf && echo "done $n" ) &
           done

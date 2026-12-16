@@ -9,7 +9,8 @@ Usage: build-places.py places.geojsonseq out_dir
 """
 import json, math, os, sys, datetime
 
-KEEP = {"name", "operator", "opening_hours", "amenity", "shop", "social_facility", "recycling_type"}
+KEEP = {"name", "operator", "opening_hours", "amenity", "shop", "social_facility", "recycling_type",
+        "capacity", "socket:type2", "socket:type2_combo", "socket:chademo", "fee", "access", "emergency"}
 
 
 def centre(geom):
