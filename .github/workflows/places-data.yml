@@ -22,7 +22,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install osmium
-        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+        run: |
+          # A broken third-party apt source on the runner shouldn't stop us: drop it and carry on.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources
+          sudo apt-get update -q || true
+          sudo apt-get install -y -q osmium-tool
+          osmium --version | head -1
       - name: Download UK regions and keep only drop-off places
         run: |
           # The whole-UK file is slow from one connection, so fetch the regions side by side.
