@@ -15,7 +15,6 @@ import com.stadiamaps.ferrostar.core.location.NavigationLocationProvider
 import com.stadiamaps.ferrostar.core.location.SimulatedLocationProvider
 import com.stadiamaps.ferrostar.core.location.toUserLocation
 import com.stadiamaps.ferrostar.googleplayservices.FusedNavigationLocationProvider
-import java.net.URLEncoder
 import java.time.Duration
 import java.util.Locale
 import kotlin.math.cos
@@ -28,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -40,8 +40,8 @@ data class DropOff(val name: String, val lat: Double, val lon: Double, val takes
  * Only a rounded position and a radius are sent. Same rules as the phone screen.
  */
 object PacklessRecycling {
-  private val mirrors = listOf("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
-  private val http by lazy { OkHttpClient.Builder().callTimeout(Duration.ofSeconds(15)).build() }
+  private val mirrors = listOf("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter")
+  private val http by lazy { OkHttpClient.Builder().callTimeout(Duration.ofSeconds(20)).build() }
 
   private fun takes(t: JSONObject): List<String> {
     fun yes(vararg k: String) = k.any { t.optString("recycling:$it") == "yes" }
@@ -64,10 +64,14 @@ object PacklessRecycling {
   private fun nearby(lat: Double, lon: Double, radiusM: Int, filter: String, toPlace: (JSONObject, Double, Double) -> DropOff?): List<DropOff> {
     val la = String.format(Locale.UK, "%.3f", lat)
     val lo = String.format(Locale.UK, "%.3f", lon)
-    val q = "[out:json][timeout:15];(node$filter(around:$radiusM,$la,$lo);way$filter(around:$radiusM,$la,$lo););out center 80;"
+    val q = "[out:json][timeout:20];(node$filter(around:$radiusM,$la,$lo);way$filter(around:$radiusM,$la,$lo););out center 80;"
     for (m in mirrors) {
       try {
-        val req = Request.Builder().url("$m?data=" + URLEncoder.encode(q, "UTF-8")).header("User-Agent", "PACKLESS-Move").build()
+        // The main map server now turns away anonymous GET requests: send the query as a POST body, with a named User-Agent.
+        val body = FormBody.Builder().add("data", q).build()
+        val req = Request.Builder().url(m).post(body)
+          .header("User-Agent", "TheReuseCrew/1.0 (Android Auto; +https://thereusecrew.com)")
+          .header("Accept", "application/json").build()
         http.newCall(req).execute().use { res ->
           if (!res.isSuccessful) return@use
           val els = JSONObject(res.body?.string() ?: return@use).optJSONArray("elements") ?: return@use

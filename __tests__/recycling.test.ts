@@ -1,4 +1,4 @@
-import { parseDropOffs, takesFromTags, nearKindFromWords, parseFoodBanks, parsePlaces, overpassGaveUp } from '../src/lib/recycling';
+import { parseDropOffs, takesFromTags, nearKindFromWords, parseFoodBanks, parsePlaces, overpassGaveUp, overpassQuery, MAP_USER_AGENT } from '../src/lib/recycling';
 
 describe('takesFromTags', () => {
   it('reads what a point takes', () => {
@@ -81,5 +81,18 @@ describe('overpassGaveUp', () => {
     expect(overpassGaveUp({ elements: [], remark: 'runtime error: Query timed out in "query" at line 1 after 16 seconds.' })).toBe(true);
     expect(overpassGaveUp({ elements: [] })).toBe(false);
     expect(overpassGaveUp({ elements: [{}], remark: 'runtime error: Query timed out' })).toBe(false);
+  });
+});
+
+describe('overpassQuery', () => {
+  it('asks for several kinds of place in one request', () => {
+    const q = overpassQuery(['["amenity"="library"]', '["amenity"="community_centre"]'], 53.3412, -2.7311, 8000);
+    expect(q).toContain('node["amenity"="library"](around:8000,53.341,-2.731);');
+    expect(q).toContain('way["amenity"="community_centre"](around:8000,53.341,-2.731);');
+    expect(q.startsWith('[out:json]')).toBe(true);
+  });
+  it('names the app without contact details', () => {
+    expect(MAP_USER_AGENT).toMatch(/^TheReuseCrew\//);
+    expect(MAP_USER_AGENT).not.toMatch(/@/);
   });
 });

@@ -88,22 +88,46 @@ export function nearKindFromWords(words: string): NearKind | null {
   return null;
 }
 
-/** Asks the OpenStreetMap Overpass service, trying each mirror in turn. A busy server can answer
- *  "OK" with no places and a note saying it gave up, so that counts as a failure too. */
-export async function overpass(filter: string, lat: number, lon: number, radiusM: number): Promise<OsmElement[]> {
+/** Who we are, as the map servers now ask apps to say (no contact details, just the website). */
+export const MAP_USER_AGENT = 'TheReuseCrew/1.0 (Android app; +https://thereusecrew.com)';
+
+/** One Overpass query for any of [filters] (e.g. `["amenity"="recycling"]`) around a rounded position. */
+export function overpassQuery(filters: string[], lat: number, lon: number, radiusM: number): string {
   const la = lat.toFixed(3);
   const lo = lon.toFixed(3);
-  const q = `[out:json][timeout:12];(node${filter}(around:${radiusM},${la},${lo});way${filter}(around:${radiusM},${la},${lo}););out center 80;`;
+  const parts = filters.map(f => `node${f}(around:${radiusM},${la},${lo});way${f}(around:${radiusM},${la},${lo});`).join('');
+  return `[out:json][timeout:20];(${parts});out center 120;`;
+}
+
+// Answers kept for ten minutes, so going back and forth between kinds doesn't ask the servers again.
+const CACHE_MS = 10 * 60 * 1000;
+const cache = new Map<string, { at: number; els: OsmElement[] }>();
+
+/** Asks the OpenStreetMap Overpass service, trying each mirror in turn. The query goes in a POST body with
+ *  a named User-Agent: the main server now turns away anonymous GET requests. A busy server can answer
+ *  "OK" with no places and a note saying it gave up, so that counts as a failure too. */
+export async function overpass(filter: string | string[], lat: number, lon: number, radiusM: number): Promise<OsmElement[]> {
+  const q = overpassQuery(Array.isArray(filter) ? filter : [filter], lat, lon, radiusM);
+  const hit = cache.get(q);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.els;
   let lastError: unknown = null;
   for (const m of MIRRORS) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const timer = setTimeout(() => ctrl.abort(), 20000);
     try {
-      const res = await fetch(`${m}?data=${encodeURIComponent(q)}`, { signal: ctrl.signal });
+      const res = await fetch(m, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': MAP_USER_AGENT },
+        body: `data=${encodeURIComponent(q)}`,
+        signal: ctrl.signal,
+      });
+      // 429 (too many) or 406 (refused): move on to the next server rather than asking this one again.
       if (!res.ok) { lastError = new Error(`HTTP ${res.status}`); continue; }
       const body = (await res.json()) as { elements?: OsmElement[]; remark?: string };
       if (overpassGaveUp(body)) { lastError = new Error(body.remark); continue; }
-      return body.elements ?? [];
+      const els = body.elements ?? [];
+      cache.set(q, { at: Date.now(), els });
+      return els;
     } catch (e) {
       lastError = e;
     } finally {
@@ -143,9 +167,8 @@ export function parsePlaces(els: OsmElement[], lat: number, lon: number, take: T
 export const parseFoodBanks = (els: OsmElement[], lat: number, lon: number) => parsePlaces(els, lat, lon, 'foodbank', 'Food bank');
 
 async function findEither(filters: [string, string], lat: number, lon: number, radiusM: number): Promise<OsmElement[]> {
-  const [a, b] = await Promise.allSettled(filters.map(f => overpass(f, lat, lon, radiusM)));
-  if (a!.status === 'rejected' && b!.status === 'rejected') throw a!.reason;
-  return [a!, b!].flatMap(r => (r.status === 'fulfilled' ? r.value : []));
+  // One request for both, so the servers see half as many.
+  return overpass(filters, lat, lon, radiusM);
 }
 
 export async function findFoodBanks(lat: number, lon: number, radiusM = 15000): Promise<DropOff[]> {
@@ -170,8 +193,10 @@ export async function findErrandPlaces(kinds: Takes[], lat: number, lon: number,
   const jobs: Promise<DropOff[]>[] = [];
   if (kinds.includes('charity')) jobs.push(overpass('["shop"="charity"]', lat, lon, radiusM).then(e => parsePlaces(e, lat, lon, 'charity', 'Charity shop')));
   if (kinds.includes('parcels')) {
-    jobs.push(overpass('["amenity"="post_office"]', lat, lon, radiusM).then(e => parsePlaces(e, lat, lon, 'parcels', 'Post office')));
-    jobs.push(overpass('["amenity"="parcel_locker"]', lat, lon, radiusM).then(e => parsePlaces(e, lat, lon, 'parcels', 'Parcel locker')));
+    jobs.push(overpass(['["amenity"="post_office"]', '["amenity"="parcel_locker"]'], lat, lon, radiusM).then(e => [
+      ...parsePlaces(e.filter(x => x.tags?.amenity === 'post_office'), lat, lon, 'parcels', 'Post office'),
+      ...parsePlaces(e.filter(x => x.tags?.amenity === 'parcel_locker'), lat, lon, 'parcels', 'Parcel locker'),
+    ]));
   }
   const res = await Promise.allSettled(jobs);
   // Charity shops also take clothes and shoes.

@@ -30,7 +30,7 @@ const WHICHDOOR = 'https://whichdoor.uk/api/voice-search';
 const POSTCODES = 'https://api.postcodes.io';
 const PHOTON = 'https://photon.komoot.io/api/';
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
-const HEADERS = { 'User-Agent': 'PACKLESS-Move (Android app)', Accept: 'application/json' };
+const HEADERS = { 'User-Agent': 'TheReuseCrew/1.0 (Android app; +https://thereusecrew.com)', Accept: 'application/json' };
 const TIMEOUT_MS = 8000;
 
 async function getJson(url: string): Promise<unknown> {
