@@ -23,20 +23,25 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install osmium
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
-      - name: Download the UK OpenStreetMap extract
+      - name: Download UK regions and keep only drop-off places
         run: |
-          # Geofabrik first, then the openstreetmap.fr mirror; resume if a download is cut off.
-          curl -fSL --retry 5 --retry-delay 30 -C - --speed-limit 100000 --speed-time 120 -o uk.osm.pbf \
-              https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf \
-            || { rm -f uk.osm.pbf; curl -fSL --retry 5 --retry-delay 30 -C - -o uk.osm.pbf \
-              https://download.openstreetmap.fr/extracts/europe/united_kingdom-latest.osm.pbf; }
-          ls -lh uk.osm.pbf
-      - name: Keep only drop-off places
-        run: |
-          osmium tags-filter uk.osm.pbf \
-            nwr/amenity=recycling,food_bank,library,community_centre,post_office,parcel_locker \
-            nwr/shop=charity nwr/social_facility=food_bank \
-            -o places.osm.pbf --overwrite
+          # The whole-UK file is slow from one connection, so fetch the regions side by side.
+          base=https://download.geofabrik.de/europe
+          regions="great-britain/england/east-midlands great-britain/england/east great-britain/england/greater-london great-britain/england/north-east great-britain/england/north-west great-britain/england/south-east great-britain/england/south-west great-britain/england/west-midlands great-britain/england/yorkshire-and-the-humber great-britain/scotland great-britain/wales"
+          mkdir -p parts
+          for r in $regions; do
+            n=$(basename $r)
+            ( curl -fSL --retry 5 --retry-delay 30 -C - -o parts/$n.osm.pbf $base/$r-latest.osm.pbf \
+              && osmium tags-filter parts/$n.osm.pbf \
+                   nwr/amenity=recycling,food_bank,library,community_centre,post_office,parcel_locker \
+                   nwr/shop=charity nwr/social_facility=food_bank \
+                   -o parts/$n.places.osm.pbf --overwrite \
+              && rm parts/$n.osm.pbf && echo "done $n" ) &
+          done
+          wait
+          ls parts/*.places.osm.pbf | wc -l
+          test "$(ls parts/*.places.osm.pbf | wc -l)" -eq 11
+          osmium merge parts/*.places.osm.pbf -o places.osm.pbf --overwrite
           osmium export places.osm.pbf -f geojsonseq --geometry-types=point,linestring,polygon \
             -a type,id -o places.geojsonseq --overwrite
       - name: Build area files
