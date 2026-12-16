@@ -30,9 +30,9 @@ jobs:
           osmium --version | head -1
       - name: Download UK regions and keep only drop-off places
         run: |
-          # The whole-UK file is slow from one connection, so fetch the regions side by side.
-          base=https://download.geofabrik.de/europe
-          regions="great-britain/england/east-midlands great-britain/england/east great-britain/england/greater-london great-britain/england/north-east great-britain/england/north-west great-britain/england/south-east great-britain/england/south-west great-britain/england/west-midlands great-britain/england/yorkshire-and-the-humber great-britain/scotland great-britain/wales"
+          # Fetch England, Scotland and Wales side by side (paths as listed on the Geofabrik UK page).
+          base=https://download.geofabrik.de/europe/united-kingdom
+          regions="england/england scotland/scotland wales/wales"
           mkdir -p parts
           for r in $regions; do
             n=$(basename $r)
@@ -45,7 +45,7 @@ jobs:
           done
           wait
           ls parts/*.places.osm.pbf | wc -l
-          test "$(ls parts/*.places.osm.pbf | wc -l)" -eq 11
+          test "$(ls parts/*.places.osm.pbf | wc -l)" -eq 3
           osmium merge parts/*.places.osm.pbf -o places.osm.pbf --overwrite
           osmium export places.osm.pbf -f geojsonseq --geometry-types=point,linestring,polygon \
             -a type,id -o places.geojsonseq --overwrite
