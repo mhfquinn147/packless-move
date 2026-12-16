@@ -49,6 +49,10 @@ class PacklessApproach(
 
   val ahead = MutableStateFlow<StopAhead?>(null)
 
+  /** Called once, as the stop comes within 200 m (music pauses for the drop). */
+  var onNear: (() -> Unit)? = null
+  private var calledNear = false
+
   private class Bldg(val at: GeographicCoordinate)
 
   init { fetchBuildings() }
@@ -91,6 +95,7 @@ class PacklessApproach(
     }
     if (metres > 200) { ahead.value = null; return }
 
+    if (!calledNear) { calledNear = true; try { onNear?.invoke() } catch (e: Exception) { /* never stop the drive */ } }
     val doors = doorsToGo(route, here)
     ahead.value = StopAhead(side, number, doors, door)
 

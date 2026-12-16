@@ -303,8 +303,10 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
         val route = routes.firstOrNull() ?: run { fail("No route found to ${stop.name}."); return@launch }
         val vm = DefaultNavigationViewModel(newCore, valhallaExtendedOSRMAnnotationPublisher())
         newCore.startNavigation(route = route)
+        PacklessMusic.resumeAfterDrop(carContext)
         model = vm
         val a = PacklessApproach(scope, dest, listOf(stop.name, stop.address).filter { it.isNotBlank() }.joinToString(", "), stop.door) { voice.queue(it) }
+        a.onNear = { PacklessMusic.pauseForDrop(carContext) }
         approach = a
         road = PacklessRoadInfo(scope) { voice.queue(it) }.also { it.start(route, dest) }
         bridge = PacklessNavManagerBridge(

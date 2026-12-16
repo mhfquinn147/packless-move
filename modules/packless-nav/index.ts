@@ -29,6 +29,10 @@ interface NativeNav {
   syncRun(stopsJson: string, routingUrl: string, mapMode: string): void;
   takeCarResults(): string;
   setDriverMode?(on: boolean): void;
+  setMusicAutoPause?(on: boolean): void;
+  getMusicAutoPause?(): boolean;
+  music?(action: string): void;
+  playFromSearch?(query: string): boolean;
   takeCarCrash?(): string | null;
   readText(uri: string): Promise<string[]>;
 }
@@ -100,4 +104,13 @@ export function takeCarResults(): CarResult[] {
 export async function readText(uri: string): Promise<string[]> {
   if (!native) return [];
   try { return await native.readText(uri); } catch { return []; }
+}
+
+/** Pause music and podcasts as each stop comes up, and carry on when the next drive starts. */
+export function setMusicAutoPause(on: boolean): void {
+  try { native?.setMusicAutoPause?.(on); } catch { /* not in this build */ }
+}
+
+export function getMusicAutoPause(): boolean {
+  try { return native?.getMusicAutoPause?.() ?? true; } catch { return true; }
 }

@@ -65,6 +65,32 @@ class PacklessNavModule : Module() {
       appContext.reactContext?.let { PacklessRunStore.takeCarCrash(it) }
     }
 
+    // Music while driving: pause at each drop (on by default), media keys, and play-from-search.
+    Function("setMusicAutoPause") { on: Boolean ->
+      appContext.reactContext?.let { PacklessMusic.setAutoPause(it, on) }
+    }
+    Function("getMusicAutoPause") {
+      appContext.reactContext?.let { PacklessMusic.autoPause(it) } ?: true
+    }
+    Function("music") { action: String ->
+      appContext.reactContext?.let { c ->
+        when (action) {
+          "playpause" -> PacklessMusic.playPause(c)
+          "next" -> PacklessMusic.next(c)
+          "previous" -> PacklessMusic.previous(c)
+        }
+      }
+    }
+    Function("playFromSearch") { query: String ->
+      appContext.reactContext?.let { c ->
+        when (val a = PacklessMusic.parse(query)) {
+          is PacklessMusic.Ask.Search -> PacklessMusic.playFromSearch(c, a.query, a.app)
+          null -> false
+          else -> { PacklessMusic.act(c, query); true }
+        }
+      } ?: false
+    }
+
     // Driver mode on: the car opens on today's run. Off: the car opens on Near me only.
     Function("setDriverMode") { on: Boolean ->
       appContext.reactContext?.let { PacklessRunStore.setDriver(it, on) }

@@ -6,10 +6,11 @@ import { ensureStarterVehicle, repo, STARTER_VEHICLE_NAME } from '@/data/store';
 import { getMapMode, MAP_MODE_LABEL, setMapMode } from '@/lib/satnav';
 import { setDriverMode, useDriverMode } from '@/lib/session';
 import { CONTACT_EMAIL, LEARN_URL, openCourses, sendFeedback } from '@/lib/contact';
-import { takeCarCrash, type MapMode } from '../../modules/packless-nav';
+import { getMusicAutoPause, setMusicAutoPause, takeCarCrash, type MapMode } from '../../modules/packless-nav';
 import { Body, Button, Choice, Heading, Panel, Screen, Title } from '@/ui/components';
 
 export default function Profile() {
+  const [musicPause, setMusicPause] = useState(() => getMusicAutoPause());
   const router = useRouter();
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
   const [mapMode, setMode] = useState<MapMode>('auto');
@@ -89,6 +90,16 @@ export default function Profile() {
           onChange={m => { setMode(m); void setMapMode(m); }}
         />
         <Body quiet>3D near the stop keeps the map flat and clear while you drive, then shows the buildings in the last 200 m to help you pick out the door. Used on the phone and in the car.</Body>
+      </Panel>
+      <Panel>
+        <Heading>Music while driving</Heading>
+        <Body>The sat nav has big play, next and "say what to play" buttons. Say things like "play something upbeat", "play Oasis", "next" or "pause". Add the name of your music app to use a particular one.</Body>
+        <Body quiet>{musicPause ? 'On: music and podcasts pause as each stop comes up, and carry on when you drive to the next one.' : 'Off: music keeps playing at each stop.'}</Body>
+        <Button
+          label={musicPause ? 'Keep playing at stops' : 'Pause at each stop'}
+          kind="secondary"
+          onPress={() => { const on = !musicPause; setMusicAutoPause(on); setMusicPause(on); }}
+        />
       </Panel>
         </>
       )}

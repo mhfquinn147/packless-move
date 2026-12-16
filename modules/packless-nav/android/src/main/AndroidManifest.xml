@@ -9,6 +9,12 @@
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
 
+    <!-- So "play …" can find the driver's music app, and the sat nav can open Android's speech box. -->
+    <queries>
+        <intent><action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" /></intent>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+    </queries>
+
     <application>
         <activity
             android:name="uk.packless.nav.PacklessNavActivity"

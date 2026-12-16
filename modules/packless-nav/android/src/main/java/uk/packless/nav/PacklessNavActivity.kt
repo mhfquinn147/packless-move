@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -12,6 +13,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -99,6 +106,23 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
     speaker?.speak(text, TextToSpeech.QUEUE_ADD, null, "packless-door-" + System.nanoTime())
   }
 
+  private val musicPlaying = mutableStateOf(false)
+
+  /** "Play something upbeat", "next", "pause": Android's own speech box, so this app never records audio. */
+  private val askSpeech = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+    val words = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return@registerForActivityResult
+    PacklessMusic.act(this, words)?.let { say(it) }
+    musicPlaying.value = PacklessMusic.isPlaying(this)
+  }
+
+  private fun askMusic() {
+    val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+      .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+      .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-GB")
+      .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say what to play, or next, or pause")
+    try { askSpeech.launch(i) } catch (e: Exception) { say("Voice isn't available on this phone.") }
+  }
+
   private val askLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
     if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true || granted[Manifest.permission.ACCESS_COARSE_LOCATION] == true) begin()
     else end("no_location")
@@ -138,6 +162,13 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
           ahead?.let { StopCard(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp, start = 16.dp, end = 16.dp)) }
           val roadAhead = roadState.value?.ahead?.collectAsState()?.value
           if (ahead == null && roadAhead != null) RoadCard(roadAhead, Modifier.align(Alignment.BottomCenter).padding(bottom = 170.dp, start = 16.dp, end = 16.dp))
+          MusicButtons(
+            playing = musicPlaying.value,
+            onPlayPause = { PacklessMusic.playPause(this@PacklessNavActivity); musicPlaying.value = !musicPlaying.value },
+            onNext = { PacklessMusic.next(this@PacklessNavActivity) },
+            onAsk = { askMusic() },
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+          )
           Text(
             intent.getStringExtra("name").orEmpty(),
             color = Color(0xFFA3E635),
@@ -205,8 +236,11 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
           val vm = DefaultNavigationViewModel(newCore, valhallaExtendedOSRMAnnotationPublisher())
           newCore.startNavigation(route = route)
           model.value = vm
+          PacklessMusic.resumeAfterDrop(this@PacklessNavActivity)
+          musicPlaying.value = PacklessMusic.isPlaying(this@PacklessNavActivity)
           val label = listOf(intent.getStringExtra("name").orEmpty(), intent.getStringExtra("address").orEmpty()).filter { it.isNotBlank() }.joinToString(", ")
           val a = PacklessApproach(lifecycleScope, dest, label, intent.getStringExtra("door")?.takeIf { it.isNotBlank() }) { say(it) }
+          a.onNear = { PacklessMusic.pauseForDrop(this@PacklessNavActivity) }
           approach = a
           approachState.value = a
           val road = PacklessRoadInfo(lifecycleScope) { say(it) }
@@ -297,4 +331,26 @@ private fun RoadCard(r: RoadAhead, modifier: Modifier) {
     Text(r.warning.sentence, color = Color(0xFFF7F8F4), fontSize = 16.sp, maxLines = 3)
     if (r.credit.isNotBlank()) Text(r.credit, color = Color(0xFFB9C1BC), fontSize = 10.sp, maxLines = 2)
   }
+}
+
+/** Big music buttons on the right of the map: play/pause, next, and say what to play. */
+@androidx.compose.runtime.Composable
+private fun MusicButtons(playing: Boolean, onPlayPause: () -> Unit, onNext: () -> Unit, onAsk: () -> Unit, modifier: Modifier) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    RoundButton(if (playing) "❚❚" else "▶", if (playing) "Pause music" else "Play music", onPlayPause)
+    RoundButton("⏭", "Next track", onNext)
+    RoundButton("🎤", "Say what to play", onAsk)
+  }
+}
+
+@androidx.compose.runtime.Composable
+private fun RoundButton(label: String, description: String, onClick: () -> Unit) {
+  Box(
+    Modifier
+      .size(64.dp)
+      .background(Color(0xE6202624), CircleShape)
+      .semantics { contentDescription = description }
+      .clickable(onClick = onClick),
+    contentAlignment = Alignment.Center,
+  ) { Text(label, color = Color(0xFFA3E635), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
 }
