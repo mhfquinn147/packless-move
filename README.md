@@ -1,3 +1,4 @@
-Drop-off places for The Reuse Crew app, built weekly from OpenStreetMap.
+Places for The Reuse Crew, Boot Room Stays and Music Nav apps, built weekly.
 
-Data (c) OpenStreetMap contributors, available under the Open Database Licence: https://www.openstreetmap.org/copyright
+Places: data (c) OpenStreetMap contributors, available under the Open Database Licence: https://www.openstreetmap.org/copyright
+music-uk.json: from Wikidata, CC0.
