@@ -60,7 +60,7 @@ object PacklessAsk {
 
   fun clean(q: String): String = q.lowercase(Locale.UK)
     .replace(Regex("^(hey google[, ]+)?(take me to|navigate to|drive to|go to|directions to)\\s+"), "")
-    .replace(Regex("\\s+(with|on|using) packless( move)?$"), "")
+    .replace(Regex("\\s+(with|on|using|in) (packless( move)?|(the )?reuse crew)$"), "")
     .trim()
 
   fun isNextStop(t: String) = Regex("^(my |the )?next (stop|drop|collection|job)$").matches(t)

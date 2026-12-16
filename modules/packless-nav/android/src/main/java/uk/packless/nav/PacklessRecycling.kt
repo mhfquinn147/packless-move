@@ -27,6 +27,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
@@ -256,13 +257,20 @@ class RecyclingScreen(carContext: CarContext, private val kind: NearKind = NearK
         val app = carContext.applicationContext
         val loc = NavigationLocationProvider(liveProviding = FusedNavigationLocationProvider(app), simulatedProvider = SimulatedLocationProvider(warpFactor = 1u))
         val here = withContext(Dispatchers.IO) { withTimeoutOrNull(20_000) { loc.lastLocation() ?: loc.locationUpdates(1000L).first() } }
-        if (here == null) { message = "Can't find where you are. Check location is on for Reuse Crew."; invalidate(); return@launch }
-        val found = withContext(Dispatchers.IO) { here.toUserLocation().coordinates.let { kind.find(it.lat, it.lng) } }
-        list = found
-        if (found.isEmpty()) message = kind.empty
+        if (here == null) { message = "Can't find where you are. Check location is on for Reuse Crew."; list = emptyList(); invalidate(); return@launch }
+        // Never spin forever: give up after 30 seconds and say so.
+        val found = withTimeoutOrNull(30_000) { runInterruptible(Dispatchers.IO) { here.toUserLocation().coordinates.let { kind.find(it.lat, it.lng) } } }
+        if (found == null) {
+          message = "The map is slow right now. Go back and try again in a minute."
+          list = emptyList()
+        } else {
+          list = found
+          if (found.isEmpty()) message = kind.empty
+        }
       } catch (e: Exception) {
         Log.w(PacklessCarAppService.TAG, "Near-me search failed", e)
-        message = "Couldn't reach the map right now."
+        message = "Couldn't reach the map right now. Go back and try again."
+        list = emptyList()
       }
       invalidate()
     }
