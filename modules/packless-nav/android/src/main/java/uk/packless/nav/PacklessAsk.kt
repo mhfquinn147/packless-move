@@ -50,12 +50,23 @@ object PacklessAsk {
     if (intent?.action != CarContext.ACTION_NAVIGATE) return null
     val uri: Uri = intent.data ?: return null
     if (uri.scheme != "geo") return null
-    val q = uri.getQueryParameter("q")?.trim()?.takeIf { it.isNotEmpty() }
+    // geo: links are "opaque", so Uri.getQueryParameter throws on them: read q= by hand.
+    val ssp = uri.encodedSchemeSpecificPart ?: return null
+    val q = queryParam(ssp, "q")?.trim()?.takeIf { it.isNotEmpty() }
     // geo:lat,lon (with or without q): a point; 0,0 means "use the words".
-    val point = uri.schemeSpecificPart.substringBefore("?").split(",").mapNotNull { it.trim().toDoubleOrNull() }
+    val point = ssp.substringBefore("?").split(",").mapNotNull { Uri.decode(it).trim().toDoubleOrNull() }
       .takeIf { it.size >= 2 && !(it[0] == 0.0 && it[1] == 0.0) }?.let { it[0] to it[1] }
     if (q == null && point == null) return null
     return q to point
+  }
+
+  /** The value of [name] in "lat,lon?a=1&q=words", decoded, or null. */
+  fun queryParam(ssp: String, name: String): String? {
+    val query = ssp.substringAfter("?", "").ifEmpty { return null }
+    return query.split("&").firstNotNullOfOrNull { part ->
+      val k = part.substringBefore("=")
+      if (Uri.decode(k) == name) Uri.decode(part.substringAfter("=", "").replace("+", " ")) else null
+    }
   }
 
   fun clean(q: String): String = q.lowercase(Locale.UK)

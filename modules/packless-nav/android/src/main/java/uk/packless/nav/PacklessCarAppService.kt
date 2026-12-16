@@ -119,7 +119,7 @@ class PacklessCarAppService : CarAppService() {
         .filter { ContextCompat.checkSelfPermission(carContext, it) != PackageManager.PERMISSION_GRANTED }
       if (need.size == 2) try { carContext.requestPermissions(need) { _, _ -> } } catch (e: Exception) { Log.w(TAG, "permissions", e) }
       // "Hey Google, navigate to …" can start us: the run underneath, the request on top.
-      val ask = PacklessAsk.fromIntent(intent)
+      val ask = try { PacklessAsk.fromIntent(intent) } catch (e: Exception) { Log.w(TAG, "ask intent", e); null }
       val home: Screen = if (PacklessRunStore.isDriver(carContext)) RunScreen(carContext) else NearMeScreen(carContext, root = true)
       if (ask != null) {
         carContext.getCarService(ScreenManager::class.java).push(home)
@@ -129,7 +129,7 @@ class PacklessCarAppService : CarAppService() {
     }
 
     override fun onNewIntent(intent: Intent) {
-      val ask = PacklessAsk.fromIntent(intent) ?: return
+      val ask = try { PacklessAsk.fromIntent(intent) } catch (e: Exception) { Log.w(TAG, "ask intent", e); null } ?: return
       val screens = carContext.getCarService(ScreenManager::class.java)
       screens.popToRoot()
       screens.push(AskScreen(carContext, ask.first, ask.second))
