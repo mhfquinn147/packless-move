@@ -103,6 +103,7 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
 
   /** Our own lines (door countdown), queued after the turn instructions rather than over them. */
   private fun say(text: String) {
+    if (NavVoice.muted(this)) return
     speaker?.speak(text, TextToSpeech.QUEUE_ADD, null, "packless-door-" + System.nanoTime())
   }
 
@@ -218,7 +219,7 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
     val speech = AndroidTtsObserver(applicationContext, statusObserver = this)
     tts = speech
     speech.start()
-    newCore.spokenInstructionObserver = speech
+    newCore.spokenInstructionObserver = TidyVoice(speech, applicationContext)
 
     lifecycleScope.launch(Dispatchers.IO) {
       try {
@@ -282,7 +283,7 @@ class PacklessNavActivity : ComponentActivity(), AndroidTtsStatusListener {
   }
 
   override fun onTtsInitialized(tts: TextToSpeech?, status: Int) {
-    if (status == TextToSpeech.SUCCESS) { tts?.language = Locale.UK; speaker = tts }
+    if (status == TextToSpeech.SUCCESS) { tts?.language = Locale.UK; tts?.let { NavVoice.setUp(this, it) }; speaker = tts }
   }
 
   override fun onTtsShutdownAndRelease() {}

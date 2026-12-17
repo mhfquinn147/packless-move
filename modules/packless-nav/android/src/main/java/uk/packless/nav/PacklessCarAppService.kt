@@ -44,6 +44,7 @@ import com.stadiamaps.ferrostar.car.app.template.models.toCarTravelEstimate
 import com.stadiamaps.ferrostar.composeui.config.VisualNavigationViewConfig
 import com.stadiamaps.ferrostar.composeui.notification.DefaultForegroundNotificationBuilder
 import com.stadiamaps.ferrostar.core.AndroidTtsObserver
+import com.stadiamaps.ferrostar.core.AndroidTtsStatusListener
 import com.stadiamaps.ferrostar.core.DefaultNavigationViewModel
 import com.stadiamaps.ferrostar.core.FerrostarCore
 import com.stadiamaps.ferrostar.core.NavigationUiState
@@ -147,15 +148,16 @@ class CarVoice(carContext: CarContext) : TextToSpeech.OnInitListener {
     fun shared(c: CarContext): CarVoice = one ?: CarVoice(c).also { one = it }
   }
 
+  private val app = carContext.applicationContext
   private val tts = TextToSpeech(carContext.applicationContext, this)
   private var ready = false
   private var waiting: String? = null
   override fun onInit(status: Int) {
-    if (status == TextToSpeech.SUCCESS) { tts.language = Locale.UK; ready = true; waiting?.let { say(it) }; waiting = null }
+    if (status == TextToSpeech.SUCCESS) { tts.language = Locale.UK; NavVoice.setUp(app, tts); ready = true; waiting?.let { say(it) }; waiting = null }
   }
-  fun say(text: String) { if (ready) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "packless-car") else waiting = text }
+  fun say(text: String) { if (NavVoice.muted(app)) return; if (ready) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "packless-car") else waiting = text }
   /** After whatever is being said (door countdown lines). */
-  fun queue(text: String) { if (ready) tts.speak(text, TextToSpeech.QUEUE_ADD, null, "packless-car-" + System.nanoTime()) else waiting = (waiting?.let { "$it " } ?: "") + text }
+  fun queue(text: String) { if (NavVoice.muted(app)) return; if (ready) tts.speak(text, TextToSpeech.QUEUE_ADD, null, "packless-car-" + System.nanoTime()) else waiting = (waiting?.let { "$it " } ?: "") + text }
   /** Quiet time after whatever is queued (thinking time in a quiz). */
   fun pause(ms: Long) { if (ready) tts.playSilentUtterance(ms, TextToSpeech.QUEUE_ADD, "packless-quiet-" + System.nanoTime()) }
   /** Stops talking now and drops anything queued. */
@@ -253,6 +255,7 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
   private var message = "Finding the route to ${stop.name}…"
   private var core: FerrostarCore? = null
   private var tts: AndroidTtsObserver? = null
+  private var voiceOut: TidyVoice? = null
   private var bridge: PacklessNavManagerBridge? = null
   private var ended = false
   private val surfaceAreaTracker = SurfaceAreaTracker { surfaceGestureCallback = it }
@@ -286,10 +289,17 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
       foregroundServiceManager = FerrostarForegroundServiceManager(app, DefaultForegroundNotificationBuilder(app)),
     )
     core = newCore
-    val speech = AndroidTtsObserver(app)
+    val speech = AndroidTtsObserver(app, statusObserver = object : AndroidTtsStatusListener {
+      override fun onTtsInitialized(tts: TextToSpeech?, status: Int) {
+        if (status == TextToSpeech.SUCCESS && tts != null) { tts.language = Locale.UK; NavVoice.setUp(app, tts) }
+      }
+      override fun onTtsShutdownAndRelease() {}
+      override fun onTtsSpeakError(utteranceId: String, status: Int) {}
+    })
     tts = speech
     speech.start()
-    newCore.spokenInstructionObserver = speech
+    voiceOut = TidyVoice(speech, app)
+    newCore.spokenInstructionObserver = voiceOut
 
     scope.launch {
       try {
@@ -388,6 +398,13 @@ class DriveScreen(carContext: CarContext, private val stop: CarStop) : Composabl
   private fun template(): Template {
     val strip = ActionStrip.Builder()
       .addAction(Action.Builder().setTitle(stop.doneLabel).setOnClickListener { arrived() }.build())
+      .addAction(Action.Builder().setTitle(if (NavVoice.muted(carContext)) "Voice on" else "Mute").setOnClickListener {
+        val now = !NavVoice.muted(carContext)
+        voiceOut?.setMuted(now) ?: NavVoice.setMuted(carContext, now)
+        if (now) voice.stop()
+        CarToast.makeText(carContext, if (now) "Voice off" else "Voice on", CarToast.LENGTH_SHORT).show()
+        invalidate()
+      }.build())
       .addAction(Action.Builder().setTitle("Stop").setOnClickListener { stopTrip(); screenManager.pop() }.build())
       .build()
     val state = uiState
