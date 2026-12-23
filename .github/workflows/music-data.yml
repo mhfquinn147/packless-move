@@ -1,0 +1,35 @@
+name: Music data
+
+# Rebuilds music-uk.json only (bands and where they formed, with Spotify artist IDs) from Wikidata,
+# without the long places build. Runs when asked; the weekly places build refreshes it too.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: places-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build music places (Wikidata, CC0)
+        run: python3 scripts/build-music.py out
+      - name: Publish music-uk.json to the places-data branch
+        run: |
+          git config user.name "places-data bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q --depth 1 origin places-data
+          git worktree add -q pub FETCH_HEAD
+          cd pub
+          git switch -q -c places-data
+          cp ../out/music-uk.json .
+          git add music-uk.json
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -q -m "Music data $(date -u +%F)"
+          git push -q origin HEAD:places-data
