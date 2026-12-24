@@ -1,6 +1,6 @@
 name: Music data
 
-# Rebuilds music-uk.json only (bands and where they formed, with Spotify artist IDs) from Wikidata,
+# Rebuilds music-uk.json and films-uk.json only (bands and where they formed, with Spotify artist IDs) from Wikidata,
 # without the long places build. Runs when asked; the weekly places build refreshes it too.
 on:
   workflow_dispatch:
@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build music places (Wikidata, CC0)
         run: python3 scripts/build-music.py out
+      - name: Build film locations (Wikidata, CC0)
+        run: python3 scripts/build-films.py out
       - name: Publish music-uk.json to the places-data branch
         run: |
           git config user.name "places-data bot"
@@ -28,8 +30,8 @@ jobs:
           git worktree add -q pub FETCH_HEAD
           cd pub
           git switch -q -c places-data
-          cp ../out/music-uk.json .
-          git add music-uk.json
+          cp ../out/music-uk.json ../out/films-uk.json .
+          git add music-uk.json films-uk.json
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -q -m "Music data $(date -u +%F)"
           git push -q origin HEAD:places-data

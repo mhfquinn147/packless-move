@@ -54,6 +54,9 @@ jobs:
       - name: Build music places (Wikidata, CC0)
         continue-on-error: true
         run: python3 scripts/build-music.py out
+      - name: Build film locations (Wikidata, CC0)
+        continue-on-error: true
+        run: python3 scripts/build-films.py out
       - name: Publish to the places-data branch
         run: |
           git config user.name "places-data bot"
@@ -69,7 +72,8 @@ jobs:
           rm -rf pub/tiles pub/manifest.json
           cp -r out/tiles out/manifest.json pub/
           if [ -f out/music-uk.json ]; then cp out/music-uk.json pub/; fi
-          printf 'Places for The Reuse Crew, Boot Room Stays and Music Nav apps, built weekly.\n\nPlaces: data (c) OpenStreetMap contributors, available under the Open Database Licence: https://www.openstreetmap.org/copyright\nmusic-uk.json: from Wikidata, CC0.\n' > pub/README.md
+          if [ -f out/films-uk.json ]; then cp out/films-uk.json pub/; fi
+          printf 'Places for The Reuse Crew, Boot Room Stays and Music Nav apps, built weekly.\n\nPlaces: data (c) OpenStreetMap contributors, available under the Open Database Licence: https://www.openstreetmap.org/copyright\nmusic-uk.json and films-uk.json: from Wikidata, CC0.\n' > pub/README.md
           cd pub
           git add -A
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
