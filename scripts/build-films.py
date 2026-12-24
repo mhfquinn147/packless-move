@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds films-uk.json: UK places where well-known films were shot, from Wikidata (CC0).
+"""Builds films-uk.json: UK places where well-known films and TV series were shot, from Wikidata (CC0).
 
 Each entry: {"film", "year", "place", "lat", "lon", "id", "links"}. One entry per film and place.
 Only films with at least MIN_LINKS Wikipedia language editions are kept, so the list stays to
@@ -12,7 +12,7 @@ import json, os, sys, time, urllib.parse, urllib.request, datetime
 
 ENDPOINT = "https://query.wikidata.org/sparql"
 UA = "MusicNavDataBuilder/1.0 (+https://github.com/mhfquinn147/packless-move)"
-MIN_LINKS = 10
+MIN_LINKS = 4
 MAX_POPULATION = 60000
 # Too big to be "near here": countries, the UK's nations, regions, counties, cities.
 TOO_BIG = ["Q6256", "Q3624078", "Q3336843", "Q48091", "Q180673", "Q1187580", "Q769603", "Q515", "Q1549591",
@@ -20,7 +20,8 @@ TOO_BIG = ["Q6256", "Q3624078", "Q3336843", "Q48091", "Q180673", "Q1187580", "Q7
 
 QUERY = """
 SELECT ?film ?filmLabel ?loc ?locLabel ?coord ?date ?links ?pop WHERE {
-  ?film wdt:P31 wd:Q11424 ;
+  VALUES ?kind { wd:Q11424 wd:Q24869 wd:Q5398426 wd:Q21191270 }
+  ?film wdt:P31 ?kind ;
         wdt:P915 ?loc ;
         wikibase:sitelinks ?links .
   FILTER(?links >= %d)
