@@ -12,6 +12,9 @@ describe('findThing', () => {
     expect(findThing('wrapping paper')?.id).toBe('wrap');
     expect(findThing('broccoli stalks')?.id).toBe('broccoli');
     expect(findThing('turkey carcass')?.id).toBe('carcass');
+    expect(findThing('my old phone')?.id).toBe('phone');
+    expect(findThing('phone charger')?.id).toBe('electricals');
+    expect(findThing('toaster')?.id).toBe('electricals');
   });
 
   it('prefers the longer, more exact match', () => {

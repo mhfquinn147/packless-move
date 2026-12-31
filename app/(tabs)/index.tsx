@@ -1,12 +1,15 @@
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { indexSeries, reuseTotals, type ReuseEntry } from '@/domain/reuse';
 import { listReuse } from '@/data/reuse';
 import { IndexChart } from '@/ui/IndexChart';
 import { findThing, THINGS, type Thing } from '@/content/what';
+import { LABEL_ANSWER, readLabel, type LabelVerdict } from '@/lib/label';
 import { nearKindFromWords } from '@/lib/recycling';
+import { readText } from '../../modules/packless-nav';
 import { useDriverMode } from '@/lib/session';
 import { CONTACT_EMAIL, LEARN_URL, openCourses } from '@/lib/contact';
 import { Hero, HeroTitle, Screen } from '@/ui/components';
@@ -22,13 +25,36 @@ export default function Home() {
   const [text, setText] = useState('');
   const [open, setOpen] = useState<Thing | null>(null);
   const [unknown, setUnknown] = useState(false);
+  const [label, setLabel] = useState<LabelVerdict | null>(null);
+  const [reading, setReading] = useState(false);
   const [reused, setReused] = useState<ReuseEntry[]>([]);
   useFocusEffect(useCallback(() => { listReuse().then(setReused).catch(() => undefined); }, []));
   const tot = reuseTotals(reused, new Date());
 
+  /** Takes a photo of the pack and repeats what its recycling label says. The photo stays on the phone. */
+  async function photo() {
+    if (reading) return;
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) { Alert.alert('Camera needed', 'Allow the camera to read a recycling label.'); return; }
+      const shot = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9, allowsEditing: false });
+      const uri = shot.canceled ? null : shot.assets[0]?.uri;
+      if (!uri) return;
+      setReading(true);
+      setOpen(null);
+      setUnknown(false);
+      setLabel(readLabel(await readText(uri)));
+    } catch {
+      Alert.alert("Camera didn't open", 'Try again, or type what it is.');
+    } finally {
+      setReading(false);
+    }
+  }
+
   function ask() {
     const words = text.trim();
     if (!words) return;
+    setLabel(null);
     const near = nearKindFromWords(words);
     if (near) { router.push(`/recycling?what=${near}`); return; }
     const thing = findThing(words);
@@ -53,6 +79,16 @@ export default function Home() {
             style={{ flex: 1, minWidth: 0, color: fixed.heroBg, fontSize: 18, fontWeight: '600', paddingVertical: space.s }}
           />
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Take a photo of the recycling label"
+          disabled={reading}
+          onPress={() => void photo()}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, minHeight: 52, borderRadius: 18, backgroundColor: fixed.heroAccent, opacity: pressed || reading ? 0.8 : 1 })}
+        >
+          <Ionicons name="camera" size={22} color={fixed.heroBg} />
+          <Text style={{ color: fixed.heroBg, fontSize: 17, fontWeight: '800' }}>{reading ? 'Reading the label…' : 'Read the label for me'}</Text>
+        </Pressable>
       </Hero>
 
       <Pressable
@@ -69,6 +105,7 @@ export default function Home() {
         <View style={{ flex: 1 }}><IndexChart values={indexSeries(reused, 30, new Date())} height={70} line={3} /></View>
       </Pressable>
 
+      {label && <LabelCard verdict={label} onShops={() => router.push('/recycling?what=recycling&take=bags')} />}
       {unknown && (
         <Text style={{ color: t.text, fontSize: 16 }}>Not sure about that one yet. Tap a picture below, or check your council's website.</Text>
       )}
@@ -82,7 +119,7 @@ export default function Home() {
               key={th.id}
               accessibilityRole="button"
               accessibilityState={{ expanded: on }}
-              onPress={() => { setOpen(on ? null : th); setUnknown(false); }}
+              onPress={() => { setOpen(on ? null : th); setUnknown(false); setLabel(null); }}
               style={({ pressed }) => ({ flexGrow: 1, flexBasis: '30%', minHeight: 96, alignItems: 'center', justifyContent: 'center', gap: 4, padding: space.s, borderRadius: 18, borderWidth: 2, borderColor: on ? t.text : t.line, backgroundColor: t.surface, opacity: pressed ? 0.8 : 1 })}
             >
               <Text style={{ fontSize: 34 }}>{th.emoji}</Text>
@@ -100,6 +137,23 @@ export default function Home() {
       <Card icon="school" title="Free courses" sub="Waste less, spend less, and get into kitchen or waste work" onPress={async () => { if (!(await openCourses())) Alert.alert('Courses', `Open ${LEARN_URL} in your browser, or email ${CONTACT_EMAIL}`); }} />
       <Card icon="repeat" title="Collect" sub="For businesses: log packaging we take away" onPress={() => router.push('/collections')} />
     </Screen>
+  );
+}
+
+function LabelCard({ verdict, onShops }: { verdict: LabelVerdict; onShops: () => void }) {
+  const t = useTheme();
+  const a = LABEL_ANSWER[verdict];
+  return (
+    <View accessibilityLiveRegion="polite" style={{ borderRadius: 22, borderWidth: 3, borderColor: verdict === 'no' ? t.warn : t.text, backgroundColor: t.surface, padding: space.l, gap: space.s }}>
+      <Text style={{ color: t.text, fontSize: 22, fontWeight: '800' }}>{a.title}</Text>
+      {a.steps.map(s => <Text key={s} style={{ color: t.text, fontSize: 17, fontWeight: '500' }}>• {s}</Text>)}
+      {verdict === 'bags' && (
+        <Pressable accessibilityRole="button" onPress={onShops} style={{ alignSelf: 'flex-start', marginTop: space.s, backgroundColor: fixed.heroBg, borderRadius: 999, paddingHorizontal: space.l, minHeight: 48, justifyContent: 'center' }}>
+          <Text style={{ color: fixed.heroAccent, fontSize: 17, fontWeight: '800' }}>Where's the nearest?</Text>
+        </Pressable>
+      )}
+      {verdict !== 'none' && <Text style={{ color: t.quiet, fontSize: 14 }}>Read from the pack by your phone, so give it a quick look yourself.</Text>}
+    </View>
   );
 }
 
