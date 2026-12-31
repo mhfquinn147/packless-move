@@ -112,6 +112,7 @@ export default function DropOffRunScreen() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>{l.place.name}</Text>
                 <Text style={{ color: t.quiet, fontSize: 14 }}>{l.drop.map(d => TAKES_LABEL[d]).join(' · ')}</Text>
+                {l.place.askInside && <Text style={{ color: t.text, fontSize: 14, fontWeight: '700' }}>Ask inside: most big stores have a soft plastics bin.</Text>}
                 <Text style={{ color: t.quiet, fontSize: 13 }}>{l.place.miles} mi from you{hoursLine(l.place.hours, new Date()) ? ` · ${hoursLine(l.place.hours, new Date())}` : ''}</Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={`Drive to ${l.place.name}`} onPress={() => void go(i)} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: fixed.heroBg, alignItems: 'center', justifyContent: 'center' }}>

@@ -60,9 +60,9 @@ export default function NewCollection() {
     if (!ready || saving) return;
     setSaving(true);
     try {
-      await logCollection({ business: business.trim(), address: p.address || undefined, materials, amount, outcome, wentTo: wentTo.trim() });
+      const saved = await logCollection({ business: business.trim(), address: p.address || undefined, materials, amount, outcome, wentTo: wentTo.trim() });
       await repo.setSetting(outcome === 'reused' ? 'collect.reusedTo' : 'collect.recycledTo', wentTo.trim());
-      router.back();
+      router.replace(`/collect/note?id=${saved.id}`);
     } finally {
       setSaving(false);
     }
@@ -95,7 +95,7 @@ export default function NewCollection() {
       <TextInput value={wentTo} onChangeText={setWentTo} placeholder={outcome === 'reused' ? 'e.g. Pass-it-on locker' : 'Recycling site name'} placeholderTextColor={t.quiet} style={input} accessibilityLabel="Where it went" />
 
       <BigButton label={saving ? 'Saving…' : 'Save'} disabled={!ready || saving} onPress={() => void save()} />
-      <Text style={{ color: t.quiet, fontSize: 13 }}>Saved on this phone only, with a transfer note number. Share the month's log from the Collect tab.</Text>
+      <Text style={{ color: t.quiet, fontSize: 13 }}>Next: fill in and sign the transfer note. Everything is saved on this phone only.</Text>
     </Screen>
   );
 }

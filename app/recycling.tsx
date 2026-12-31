@@ -29,12 +29,12 @@ type State = { kind: 'loading' } | { kind: 'no-permission' } | { kind: 'no-posit
 
 export default function Recycling() {
   const t = useTheme();
-  const params = useLocalSearchParams<{ what?: string }>();
+  const params = useLocalSearchParams<{ what?: string; take?: string }>();
   const navigation = useNavigation();
   const [what, setWhat] = useState<NearKind>(params.what === 'foodbank' || params.what === 'warm' || params.what === 'charity' || params.what === 'point' ? params.what : 'recycling');
   const info = KINDS.find(k => k.kind === what) ?? KINDS[0]!;
   const [state, setState] = useState<State>({ kind: 'loading' });
-  const [filter, setFilter] = useState<Takes | 'all'>('all');
+  const [filter, setFilter] = useState<Takes | 'all'>(FILTERS.find(f => f === params.take) ?? 'all');
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
 
   const asked = useRef(0);
@@ -64,7 +64,7 @@ export default function Recycling() {
     }
   }, [what]);
 
-  useEffect(() => { navigation.setOptions({ title: info.title }); setFilter('all'); }, [info.title, navigation]);
+  useEffect(() => { navigation.setOptions({ title: info.title }); }, [info.title, navigation]);
 
   useEffect(() => {
     void load();
@@ -96,7 +96,7 @@ export default function Recycling() {
               key={k.kind}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              onPress={() => setWhat(k.kind)}
+              onPress={() => { setWhat(k.kind); setFilter('all'); }}
               style={{ flexGrow: 1, flexBasis: '45%', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 64, borderRadius: 18, backgroundColor: on ? fixed.packless : t.surface, borderWidth: 2, borderColor: on ? fixed.packless : t.line }}
             >
               <Ionicons name={k.icon} size={22} color={on ? fixed.heroBg : t.text} />
@@ -145,6 +145,7 @@ export default function Recycling() {
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
             <Text numberOfLines={1} style={{ color: t.text, fontSize: 18, fontWeight: '800' }}>{d.name}</Text>
+            {d.askInside && <Text style={{ color: t.text, fontSize: 14, fontWeight: '700' }}>Ask inside: most big stores have a bin.</Text>}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {d.takes.map(k => (
                 <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: t.dark ? '#3A423F' : '#EEF0EA' }}>

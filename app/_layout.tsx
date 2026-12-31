@@ -41,6 +41,7 @@ export default function RootLayout() {
           <Stack.Screen name="errands" options={{ title: 'Errand run' }} />
           <Stack.Screen name="reuse" options={{ title: 'Reuse Index' }} />
           <Stack.Screen name="collect/new" options={{ title: 'Log a collection', presentation: 'modal' }} />
+          <Stack.Screen name="collect/note" options={{ title: 'Transfer note' }} />
         </Stack>
       )}
     </SafeAreaProvider>

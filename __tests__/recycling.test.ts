@@ -1,4 +1,4 @@
-import { parseDropOffs, takesFromTags, nearKindFromWords, parseFoodBanks, parsePlaces, overpassGaveUp, overpassQuery, MAP_USER_AGENT, tileKeysFor, simpleFilter, pickNearby } from '../src/lib/recycling';
+import { parseDropOffs, takesFromTags, nearKindFromWords, parseFoodBanks, parsePlaces, overpassGaveUp, overpassQuery, MAP_USER_AGENT, tileKeysFor, simpleFilter, pickNearby, parseSupermarkets, SUPERMARKET_FILTER } from '../src/lib/recycling';
 
 describe('takesFromTags', () => {
   it('reads what a point takes', () => {
@@ -116,5 +116,17 @@ describe('weekly area files', () => {
       { type: 'node', id: 3, lat: 54.5, lon: -2.731, tags: { amenity: 'recycling' } },
     ];
     expect(pickNearby(els, [['amenity', 'recycling']], 53.34, -2.73, 8000).map(e => e.id)).toEqual([1]);
+  });
+});
+
+describe('supermarkets for soft plastics', () => {
+  const shop = (id: number, name: string, lat: number) => ({ type: 'way', id, center: { lat, lon: -2.77 }, tags: { shop: 'supermarket', name } });
+  it('keeps big stores, nearest first, and says to ask inside', () => {
+    const list = parseSupermarkets([shop(1, 'Morrisons', 53.32), shop(2, 'Tesco', 53.267), shop(3, 'Tesco Express', 53.28), shop(4, "Sainsbury's Local", 53.28)], 53.28, -2.77);
+    expect(list.map(d => d.name)).toEqual(['Tesco', 'Morrisons']);
+    expect(list[0]).toMatchObject({ takes: ['bags'], askInside: true });
+  });
+  it('is never looked up in the area files, which hold no supermarkets', () => {
+    expect(simpleFilter(SUPERMARKET_FILTER)).toBeNull();
   });
 });

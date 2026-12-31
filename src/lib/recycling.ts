@@ -29,6 +29,8 @@ export interface DropOff {
   miles: number;
   /** OpenStreetMap opening_hours, when mapped. */
   hours?: string;
+  /** A big supermarket: most have a soft plastics bin indoors, but the map can't prove this one does. */
+  askInside?: boolean;
 }
 
 const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
@@ -220,6 +222,30 @@ export async function findDropOffs(lat: number, lon: number, radiusM = 8000): Pr
   return parseDropOffs({ elements: await overpass('["amenity"="recycling"]', lat, lon, radiusM) }, lat, lon);
 }
 
+/** Chains that say they collect soft plastics in store. Their bins are indoors, so the map rarely shows them. */
+const SOFT_PLASTIC_SHOPS = ['Tesco', 'Sainsbury', 'Morrisons', 'Waitrose', 'Aldi', 'Lidl', 'Asda', 'Co-op'];
+/** A regular expression, so it is always asked of Overpass: the weekly area files don't hold supermarkets. */
+export const SUPERMARKET_FILTER = `["shop"="supermarket"]["name"~"${SOFT_PLASTIC_SHOPS.join('|')}",i]`;
+/** Small branches often have no bin, so they are left out. */
+const SMALL_BRANCH = /\b(express|local|daily|metro|little|petrol|on the move)\b/i;
+
+/** Big supermarkets as soft plastics drop-offs, nearest first. */
+export function parseSupermarkets(els: OsmElement[], lat: number, lon: number): DropOff[] {
+  const big = els.filter(e => { const n = e.tags?.name ?? ''; return n !== '' && !SMALL_BRANCH.test(n); });
+  return parsePlaces(big, lat, lon, 'bags', 'Supermarket').map(d => ({ ...d, askInside: true }));
+}
+
+export async function findSoftPlastics(lat: number, lon: number, radiusM = 16000): Promise<DropOff[]> {
+  return parseSupermarkets(await overpass(SUPERMARKET_FILTER, lat, lon, radiusM), lat, lon);
+}
+
+/** Recycling points plus the nearest few supermarkets. If one search fails, the other still shows. */
+export async function findRecyclingNear(lat: number, lon: number): Promise<DropOff[]> {
+  const [points, shops] = await Promise.allSettled([findDropOffs(lat, lon), findSoftPlastics(lat, lon, 8000)]);
+  if (points.status === 'rejected' && shops.status === 'rejected') throw points.reason;
+  return [...(points.status === 'fulfilled' ? points.value : []), ...(shops.status === 'fulfilled' ? shops.value.slice(0, 8) : [])].sort((a, b) => a.miles - b.miles);
+}
+
 /** Turns Overpass answers for one kind of place into a sorted list, with duplicates removed. */
 export function parsePlaces(els: OsmElement[], lat: number, lon: number, take: Takes, fallback: string): DropOff[] {
   const seen = new Set<string>();
@@ -265,6 +291,7 @@ export async function findCharityShops(lat: number, lon: number, radiusM = 8000)
 /** Charity shops and parcel return points (post offices, parcel lockers), for drop-off runs. */
 export async function findErrandPlaces(kinds: Takes[], lat: number, lon: number, radiusM = 16000): Promise<DropOff[]> {
   const jobs: Promise<DropOff[]>[] = [];
+  if (kinds.includes('bags')) jobs.push(findSoftPlastics(lat, lon, radiusM));
   if (kinds.includes('charity')) jobs.push(overpass('["shop"="charity"]', lat, lon, radiusM).then(e => parsePlaces(e, lat, lon, 'charity', 'Charity shop')));
   if (kinds.includes('parcels')) {
     jobs.push(overpass(['["amenity"="post_office"]', '["amenity"="parcel_locker"]'], lat, lon, radiusM).then(e => [
@@ -291,5 +318,5 @@ export async function findNear(kind: NearKind, lat: number, lon: number): Promis
   if (kind === 'warm') return findWarmSpaces(lat, lon);
   if (kind === 'charity') return findCharityShops(lat, lon);
   if (kind === 'point') return findPoints(lat, lon);
-  return findDropOffs(lat, lon);
+  return findRecyclingNear(lat, lon);
 }

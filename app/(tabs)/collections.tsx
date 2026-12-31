@@ -59,18 +59,19 @@ export default function Collect() {
         <Text style={{ color: t.quiet, fontSize: 15 }}>Nothing logged yet. Tap "Log a collection" when you pick up packaging from a business.</Text>
       ) : (
         all.slice(0, 30).map(e => (
-          <Pressable key={e.id} onLongPress={() => remove(e)} accessibilityHint="Long press to delete" style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 18, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
+          <Pressable key={e.id} onPress={() => router.push(`/collect/note?id=${e.id}`)} onLongPress={() => remove(e)} accessibilityRole="button" accessibilityHint="Opens the transfer note. Long press to delete" style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: 18, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }}>
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: fixed.heroBg, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={e.outcome === 'reused' ? 'repeat' : 'leaf'} size={22} color={fixed.drop} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={1} style={{ color: t.text, fontSize: 17, fontWeight: '800' }}>{e.business}</Text>
               <Text numberOfLines={1} style={{ color: t.quiet, fontSize: 14 }}>
-                {e.materials.map(m => MATERIAL_LABEL[m]).join(', ')} · {AMOUNT_LABEL[e.amount]} · {e.wentTo}
+                {e.materials.map(m => MATERIAL_LABEL[m]).join(', ')} · {e.bags ? `${e.bags} ${e.bags === 1 ? 'bag' : 'bags'}` : AMOUNT_LABEL[e.amount]} · {e.wentTo}
               </Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={{ color: t.text, fontSize: 13, fontWeight: '800' }}>{e.note}</Text>
+              <Text style={{ color: e.transfer ? t.quiet : t.warn, fontSize: 13, fontWeight: '700' }}>{e.transfer ? 'Signed' : 'Not signed'}</Text>
               <Text style={{ color: t.quiet, fontSize: 13 }}>{new Date(e.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</Text>
             </View>
           </Pressable>

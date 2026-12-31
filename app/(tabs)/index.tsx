@@ -72,7 +72,7 @@ export default function Home() {
       {unknown && (
         <Text style={{ color: t.text, fontSize: 16 }}>Not sure about that one yet. Tap a picture below, or check your council's website.</Text>
       )}
-      {open && <Answer thing={open} onNear={k => router.push(`/recycling?what=${k}`)} />}
+      {open && <Answer thing={open} onNear={k => router.push(`/recycling?what=${k}${open.take ? `&take=${open.take}` : ''}`)} />}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
         {THINGS.map(th => {
@@ -112,6 +112,12 @@ function Answer({ thing, onNear }: { thing: Thing; onNear: (k: NonNullable<Thing
         <Text style={{ flex: 1, minWidth: 0, color: thing.warn ? t.warn : t.text, fontSize: 22, fontWeight: '800' }}>{thing.answer}</Text>
       </View>
       {thing.steps.map(s => <Text key={s} style={{ color: t.text, fontSize: 17, fontWeight: '500' }}>• {s}</Text>)}
+      {thing.why && (
+        <View style={{ backgroundColor: fixed.heroBg, borderRadius: 16, padding: space.m, gap: 2 }}>
+          <Text style={{ color: fixed.heroAccent, fontSize: 14, fontWeight: '800' }}>Why it matters</Text>
+          <Text style={{ color: fixed.heroText, fontSize: 16, fontWeight: '600' }}>{thing.why}</Text>
+        </View>
+      )}
       {thing.nearest && (
         <Pressable accessibilityRole="button" onPress={() => onNear(thing.nearest!)} style={({ pressed }) => ({ alignSelf: 'flex-start', marginTop: space.s, backgroundColor: fixed.heroBg, borderRadius: 999, paddingHorizontal: space.l, paddingVertical: space.m, opacity: pressed ? 0.85 : 1 })}>
           <Text style={{ color: fixed.heroAccent, fontSize: 17, fontWeight: '800' }}>Where's the nearest?</Text>
